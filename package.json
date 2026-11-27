@@ -1,0 +1,114 @@
+{
+  "name": "@feeddesk/react-native",
+  "version": "0.1.0",
+  "description": "FeedDesk React Native SDK: in-app feedback, feature board, roadmap, changelog, live chat and subscription retention.",
+  "license": "MIT",
+  "homepage": "https://github.com/feeddeskapp/feeddesk-react-native#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feeddeskapp/feeddesk-react-native.git"
+  },
+  "bugs": {
+    "url": "https://github.com/feeddeskapp/feeddesk-react-native/issues"
+  },
+  "author": "FeedDesk (https://feeddesk.app)",
+  "keywords": [
+    "feeddesk",
+    "react-native",
+    "expo",
+    "feedback",
+    "bug-report",
+    "feature-request",
+    "roadmap",
+    "live-chat",
+    "revenuecat"
+  ],
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "react-native": "./src/index.ts",
+  "source": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "react-native": "./src/index.ts",
+      "default": "./lib/index.js"
+    },
+    "./revenuecat": {
+      "types": "./lib/revenuecat/index.d.ts",
+      "react-native": "./src/revenuecat/index.ts",
+      "default": "./lib/revenuecat/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "src",
+    "revenuecat",
+    "!src/**/__tests__",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "gen:locales": "node scripts/gen-locales.mjs",
+    "prebuild": "node scripts/gen-locales.mjs",
+    "build": "rm -rf lib && tsc -p tsconfig.build.json",
+    "pretypecheck": "node scripts/gen-locales.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "pretest": "node scripts/gen-locales.mjs",
+    "test": "jest"
+  },
+  "dependencies": {
+    "socket.io-client": "4.8.1"
+  },
+  "peerDependencies": {
+    "react": ">=18.2.0",
+    "react-native": ">=0.74.0",
+    "@react-native-async-storage/async-storage": ">=1.21.0",
+    "react-native-device-info": ">=10.0.0",
+    "react-native-view-shot": ">=3.8.0",
+    "react-native-svg": ">=14.0.0",
+    "react-native-shake": ">=5.0.0",
+    "expo-sensors": ">=13.0.0",
+    "react-native-purchases": ">=8.0.0",
+    "react-native-purchases-ui": ">=8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-async-storage/async-storage": {
+      "optional": true
+    },
+    "react-native-device-info": {
+      "optional": true
+    },
+    "react-native-view-shot": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    },
+    "react-native-shake": {
+      "optional": true
+    },
+    "expo-sensors": {
+      "optional": true
+    },
+    "react-native-purchases": {
+      "optional": true
+    },
+    "react-native-purchases-ui": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/jest": "30.0.0",
+    "@types/react": "19.2.18",
+    "jest": "30.2.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "ts-jest": "29.4.15",
+    "typescript": "5.9.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

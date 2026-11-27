@@ -1,0 +1,7 @@
+{
+  "name": "@feeddesk/react-native/revenuecat",
+  "private": true,
+  "main": "../lib/revenuecat/index.js",
+  "types": "../lib/revenuecat/index.d.ts",
+  "react-native": "../src/revenuecat/index.ts"
+}

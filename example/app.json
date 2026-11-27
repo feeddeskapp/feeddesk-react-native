@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "FeedDesk RN Example",
+    "slug": "feeddesk-rn-example",
+    "version": "1.0.0",
+    "scheme": "feeddesk-example",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.feeddesk.rnexample" },
+    "android": { "package": "com.feeddesk.rnexample" }
+  }
+}

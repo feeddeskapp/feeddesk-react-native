@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@feeddesk/react-native": ["../src/index.ts"],
+      "@feeddesk/react-native/revenuecat": ["../src/revenuecat/index.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}
