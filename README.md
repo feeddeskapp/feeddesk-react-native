@@ -66,11 +66,42 @@ FeedDesk.log('message', 'warn');
 FeedDesk.track('checkout_started', { items: 2 });
 FeedDesk.setScreen('PaymentScreen');          // or call from your navigation state listener
 FeedDesk.show();                              // or 'bug' | 'feature' | 'general' | 'board' | 'roadmap' | 'changelog' | 'chat'
+FeedDesk.show('roadmap', { exclusive: true }); // only the roadmap tab, no tab bar
+FeedDesk.show({ tabs: ['chat', 'feedback'] }); // only these tabs, in this order; the first is selected
 FeedDesk.openChat(conversationId?);
 FeedDesk.setMarketingOptIn(true);
 const unread = useFeedDeskUnread();
 <FeedDeskMarketingOptIn />                    // Apple 4.5.4 opt-in switch
+<FeedDeskSupportSection />                    // ready-made support list for your settings screen
 ```
+
+Restricted tabs are intersected with the tabs enabled for the project. If none of them is enabled, the widget opens with all tabs and logs a warning. The restriction lasts until the widget closes; push notifications, deep links and `openChat` always open unrestricted.
+
+### Support section
+
+`<FeedDeskSupportSection />` renders one row per enabled tab (icon, title, short description, unread badge on chat). Tapping a row opens the widget with only that tab.
+
+```tsx
+import { FeedDeskMarketingOptIn, FeedDeskSupportSection } from '@feeddesk/react-native';
+
+function SettingsScreen() {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 24 }}>
+      <FeedDeskSupportSection />
+      <FeedDeskSupportSection tabs={['chat', 'feedback']} title="Help" showDescriptions={false} />
+      <FeedDeskMarketingOptIn />
+    </ScrollView>
+  );
+}
+```
+
+| Prop | Default | |
+|---|---|---|
+| `tabs` | all enabled tabs | rows to show, in this order (only enabled ones are rendered) |
+| `title` | localized "Support" | section header text |
+| `showTitle` | `true` | `false` hides the header |
+| `showDescriptions` | `true` | `false` shows titles only |
+| `style` | | container style |
 
 PII (emails, phones, card numbers, password/token fields) is masked on the device before anything is sent.
 

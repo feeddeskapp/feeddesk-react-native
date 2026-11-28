@@ -3,6 +3,7 @@ import {
   FeedDesk,
   FeedDeskMarketingOptIn,
   FeedDeskProvider,
+  FeedDeskSupportSection,
   accelerometerShake,
   expoDeviceInfo,
   useFeedDeskClient,
@@ -85,6 +86,8 @@ function Home() {
         ))}
         <Action label={`Chat${unread ? ` (${unread})` : ''}`} onPress={() => FeedDesk.openChat()} />
         <Action label="Report bug" onPress={() => FeedDesk.show('bug')} />
+        <Action label="Roadmap only" onPress={() => FeedDesk.show('roadmap', { exclusive: true })} />
+        <Action label="Chat + Feedback" onPress={() => FeedDesk.show({ tabs: ['chat', 'feedback'] })} />
       </View>
       <View style={styles.grid}>
         <Action label="Identify demo user" onPress={() => FeedDesk.identify('rn-demo-1', { email: 'rn-demo@feeddesk.local', name: 'RN Demo', plan: 'pro' })} />
@@ -105,6 +108,8 @@ function Home() {
         <Action label="Open deep link" onPress={() => Alert.alert('handled', String(FeedDesk.handleDeepLink(link)))} />
         <Action label="Simulate FCM push" onPress={() => FeedDesk.handleNotification({ data: { feeddesk: JSON.stringify({ deepLink: link }) } })} />
       </View>
+      <Text style={[styles.label, { color: fg }]}>Settings</Text>
+      <FeedDeskSupportSection />
       <FeedDeskMarketingOptIn />
     </ScrollView>
   );

@@ -13,6 +13,7 @@ export type Route =
 export class Navigator extends Observable {
   visible = false;
   stack: Route[] = [];
+  restriction: TabId[] | null = null;
   private presenterCount = 0;
 
   get hasPresenter(): boolean {
@@ -32,8 +33,9 @@ export class Navigator extends Observable {
     return this.stack[this.stack.length - 1];
   }
 
-  open(stack: Route[]): void {
+  open(stack: Route[], restriction: TabId[] | null = null): void {
     this.stack = stack;
+    this.restriction = restriction;
     this.visible = true;
     this.changed();
   }
@@ -64,6 +66,7 @@ export class Navigator extends Observable {
     if (!this.visible) return;
     this.visible = false;
     this.stack = [];
+    this.restriction = null;
     this.changed();
   }
 }

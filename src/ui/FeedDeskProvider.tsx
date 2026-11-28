@@ -123,10 +123,10 @@ function closeOrBack(client: FeedDeskClient, close: boolean): void {
   else client.navigator.back();
 }
 
-function titleFor(route: Route, t: (k: string) => string): string {
+function titleFor(client: FeedDeskClient, route: Route, t: (k: string) => string): string {
   switch (route.name) {
     case 'home':
-      return t(`tab.${route.tab}`);
+      return t(`tab.${client.chromeFor(route.tab).title}`);
     case 'feedback':
       return t('tab.feedback');
     case 'boardItem':
@@ -167,7 +167,7 @@ function Sheet() {
             {canGoBack ? <IconButton glyph={dir.rtl ? '›' : '‹'} size={30} label={t('action.back')} onPress={() => client.navigator.back()} /> : <View style={styles.headerSide} />}
             <View style={styles.headerTitle}>
               <Txt variant="heading" center numberOfLines={1}>
-                {titleFor(route, t)}
+                {titleFor(client, route, t)}
               </Txt>
             </View>
             <IconButton glyph="✕" size={18} label={t('action.close')} onPress={() => closeOrBack(client, true)} color={theme.textMuted} />

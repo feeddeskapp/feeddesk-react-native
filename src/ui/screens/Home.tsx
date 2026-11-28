@@ -43,9 +43,9 @@ export function Tabs(props: { tab: TabId }) {
   const { client, t } = useUi();
   useObservable(client.unread);
   useObservable(client.session.config);
-  const tabs = client.tabs;
-  if (tabs.length < 2) return null;
-  const chatBadge = client.chat.conversations.loaded ? client.chat.unread() : client.inbox.unreadChat();
+  if (!client.chromeFor(props.tab).showTabBar) return null;
+  const tabs = client.tabResolution.tabs;
+  const chatBadge = client.chatUnread;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
       {tabs.map((tab) => (

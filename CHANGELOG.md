@@ -1,3 +1,8 @@
+## Unreleased
+
+- `FeedDesk.show(tab, { exclusive: true })` and `FeedDesk.show({ tabs: [...] })` open the widget with only the given tabs; push, deep links and `openChat` stay unrestricted.
+- `<FeedDeskSupportSection />`: ready-made support list for settings screens with icons, descriptions and the chat unread badge.
+
 ## 0.1.0
 
 - Initial public release of `@feeddesk/react-native`.

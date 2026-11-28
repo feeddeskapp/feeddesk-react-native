@@ -27,6 +27,7 @@ import { RestMyFeedbackApi, type MyFeedbackApi } from './my-feedback';
 import { Navigator, type Route } from './navigator';
 import { Value } from './observable';
 import { JsonStore, MemoryStorage } from './storage';
+import { normalizeShow, resolveTabRestriction, supportTabs, tabChrome, type ShowOptions, type TabChrome, type TabResolution } from './tabs';
 import { AttachmentUploader } from './uploads';
 
 export interface ClientEnvironment {
@@ -80,6 +81,7 @@ export class FeedDeskClient {
   private warmed = false;
   private lastSurveyCheck = 0;
   private destroyed = false;
+  private warnedRestriction: TabId[] | null = null;
 
   constructor(
     readonly config: FeedDeskConfig,
@@ -147,6 +149,7 @@ export class FeedDeskClient {
     });
     this.chat.subscribe(() => this.syncUnread());
     this.inbox.subscribe(() => this.syncUnread());
+    this.session.config.subscribe(() => this.reconcileRestriction());
     if (config.captureConsole) this.telemetry.captureConsole();
     setTimeout(() => {
       void this.session.load().then(() => {
@@ -173,6 +176,22 @@ export class FeedDeskClient {
 
   get tabs(): TabId[] {
     return availableTabs(this.remoteConfig);
+  }
+
+  get tabResolution(): TabResolution {
+    return resolveTabRestriction(this.navigator.restriction, this.tabs);
+  }
+
+  chromeFor(tab: TabId): TabChrome {
+    return tabChrome(this.tabResolution, tab);
+  }
+
+  supportTabs(requested?: readonly TabId[]): TabId[] {
+    return supportTabs(this.remoteConfig ? this.tabs : null, requested);
+  }
+
+  get chatUnread(): number {
+    return this.chat.conversations.loaded ? this.chat.unread() : this.inbox.unreadChat();
   }
 
   get shakeEnabled(): boolean {
@@ -246,15 +265,39 @@ export class FeedDeskClient {
     if (!this.navigator.hasPresenter) this.env.warn?.('[FeedDesk] show() needs <FeedDeskProvider> around your app.');
   }
 
-  show(tab?: TabId | FeedbackType): void {
+  show(tab?: TabId | FeedbackType, options?: { exclusive?: boolean }): void;
+  show(options: ShowOptions): void;
+  show(tab?: TabId | FeedbackType | ShowOptions, options?: { exclusive?: boolean }): void {
     this.warnNoProvider();
-    this.telemetry.breadcrumb('event', 'feeddesk.show', tab ? { tab } : undefined);
-    if (tab === 'bug' || tab === 'feature' || tab === 'general') {
-      this.navigator.open([{ name: 'home', tab: 'feedback' }, { name: 'feedback', type: tab }]);
+    const request = normalizeShow(tab, options);
+    const restriction = request.restriction;
+    const shown = request.type ?? request.tab;
+    const crumb = { ...(shown ? { tab: shown } : {}), ...(restriction ? { tabs: restriction } : {}) };
+    this.telemetry.breadcrumb('event', 'feeddesk.show', shown || restriction ? crumb : undefined);
+    const resolution = resolveTabRestriction(restriction, this.tabs);
+    if (request.type) {
+      this.navigator.open([{ name: 'home', tab: 'feedback' }, { name: 'feedback', type: request.type }], restriction);
     } else {
-      this.navigator.open([{ name: 'home', tab: this.resolveTab(tab) }]);
+      const selected = resolution.restricted ? (request.tab && resolution.tabs.includes(request.tab) ? request.tab : resolution.tabs[0]!) : this.resolveTab(request.tab ?? restriction?.[0]);
+      this.navigator.open([{ name: 'home', tab: selected }], restriction);
     }
+    this.warnRestrictionFallback(resolution);
     this.session.ensure().catch(() => undefined);
+  }
+
+  private warnRestrictionFallback(resolution: TabResolution): void {
+    const restriction = this.navigator.restriction;
+    if (!restriction || !resolution.fallback || !this.remoteConfig || this.warnedRestriction === restriction) return;
+    this.warnedRestriction = restriction;
+    this.env.warn?.(`[FeedDesk] show(): none of the requested tabs (${restriction.join(', ')}) are enabled for this project; showing all tabs.`);
+  }
+
+  private reconcileRestriction(): void {
+    if (!this.navigator.visible || !this.navigator.restriction) return;
+    const resolution = this.tabResolution;
+    if (resolution.fallback) return this.warnRestrictionFallback(resolution);
+    const top = this.navigator.top;
+    if (top?.name === 'home' && !resolution.tabs.includes(top.tab)) this.navigator.setTab(resolution.tabs[0]!);
   }
 
   openChat(conversationId?: string | null): void {
@@ -421,8 +464,7 @@ export class FeedDeskClient {
   }
 
   private syncUnread(): void {
-    const chatUnread = this.chat.conversations.loaded ? this.chat.unread() : this.inbox.unreadChat();
-    this.unread.value = this.inbox.unreadNonChat() + chatUnread;
+    this.unread.value = this.inbox.unreadNonChat() + this.chatUnread;
   }
 
   destroy(): void {

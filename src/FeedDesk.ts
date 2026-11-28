@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import type { SocketFactory, SocketLike } from './chat/realtime';
 import { FeedDeskClient, type PushOptions } from './core/client';
 import type { FeedDeskConfig } from './core/config';
+import type { ShowOptions } from './core/tabs';
 import { Value } from './core/observable';
 import type { FeedbackType, LogLevel, TabId, UserTraits } from './types';
 
@@ -67,8 +68,10 @@ class FeedDeskFacade {
     this.run((c) => c.setScreen(name));
   }
 
-  show(tab?: TabId | FeedbackType): void {
-    this.run((c) => c.show(tab));
+  show(tab?: TabId | FeedbackType, options?: { exclusive?: boolean }): void;
+  show(options: ShowOptions): void;
+  show(tab?: TabId | FeedbackType | ShowOptions, options?: { exclusive?: boolean }): void {
+    this.run((c) => (typeof tab === 'object' && tab !== null ? c.show(tab) : c.show(tab, options)));
   }
 
   openChat(conversationId?: string): void {
