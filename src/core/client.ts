@@ -139,6 +139,7 @@ export class FeedDeskClient {
     this.retention = new RestRetentionApi(this.api);
     this.offers = new OfferService(this.retention, () => ({
       ...(this.config.onOfferTapped ? { onOfferTapped: this.config.onOfferTapped } : {}),
+      ...(this.config.onOfferResult ? { onOfferResult: this.config.onOfferResult } : {}),
       ...(this.config.revenueCat ? { presenter: this.config.revenueCat } : {}),
     }));
     this.survey = new SurveyController(this.retention, this.offers, {

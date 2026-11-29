@@ -206,7 +206,13 @@ export interface Offer {
   title: string;
   message: string;
   impressionId: string;
+  purchaseMode: OfferPurchaseMode;
+  packageId: string | null;
 }
+
+export type OfferPurchaseMode = 'paywall' | 'direct';
+
+export type OfferResult = 'purchased' | 'cancelled' | 'unavailable';
 
 export type SurveyNext = 'offer' | 'bug_report' | 'feature_request' | 'thanks';
 

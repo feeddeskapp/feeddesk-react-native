@@ -1,4 +1,5 @@
 import type { ApiClient } from '../api/client';
+import { offerFromPayload } from './offer-service';
 import type { CancelReason, OfferEventType, Survey, SurveyAnswerResult } from '../types';
 
 export interface RetentionApi {
@@ -22,12 +23,13 @@ export class RestRetentionApi implements RetentionApi {
     await this.api.request('POST', `/sdk/v1/surveys/${enc(surveyId)}/open`);
   }
 
-  answer(surveyId: string, reason: CancelReason, text?: string): Promise<SurveyAnswerResult> {
+  async answer(surveyId: string, reason: CancelReason, text?: string): Promise<SurveyAnswerResult> {
     const trimmed = text?.trim();
-    return this.api.request<SurveyAnswerResult>('POST', `/sdk/v1/surveys/${enc(surveyId)}/answer`, {
+    const res = await this.api.request<SurveyAnswerResult>('POST', `/sdk/v1/surveys/${enc(surveyId)}/answer`, {
       reason,
       ...(trimmed ? { text: trimmed.slice(0, 2000) } : {}),
     });
+    return { ...res, offer: offerFromPayload(res?.offer as unknown as Record<string, unknown> | null) };
   }
 
   async offerEvent(impressionId: string, type: OfferEventType): Promise<void> {

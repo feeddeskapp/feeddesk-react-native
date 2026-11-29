@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { offerButtonLabel } from '../retention/offer-label';
 import type { Offer } from '../types';
 import { useUi } from './context';
 import { Button, Txt } from './primitives';
@@ -8,7 +9,20 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
   const { client, t, theme, dir } = useUi();
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [price, setPrice] = useState<string | null>(null);
   const { offer, trackShown = true } = props;
+
+  useEffect(() => {
+    setPrice(null);
+    if (offer.purchaseMode !== 'direct') return;
+    let active = true;
+    void client.offers.price(offer).then((p) => {
+      if (active) setPrice(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, [client, offer]);
 
   useEffect(() => {
     if (trackShown) void client.offers.shown(offer);
@@ -21,7 +35,7 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
       if (props.onTap) await props.onTap();
       else {
         const result = await client.offers.tapped(offer);
-        if (result === 'unhandled' || result === 'error' || result === 'not_presented') setUnavailable(true);
+        if (result === 'unhandled' || result === 'error' || result === 'not_presented' || result === 'unavailable') setUnavailable(true);
         else props.onHandled?.();
       }
     } finally {
@@ -38,7 +52,7 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
       </View>
       {offer.title ? <Txt variant="title">{offer.title}</Txt> : null}
       {offer.message ? <Txt muted>{offer.message}</Txt> : null}
-      <Button label={t('offer.cta')} onPress={() => void tap()} loading={busy} />
+      <Button label={offerButtonLabel(offer, price, t)} onPress={() => void tap()} loading={busy} />
       {props.onDismiss ? <Button kind="ghost" label={t('offer.dismiss')} onPress={props.onDismiss} /> : null}
       {unavailable ? (
         <Txt variant="caption" color={theme.danger}>

@@ -1,9 +1,10 @@
 import type { Transport, TransportRequest } from '../src/api/transport';
 import { FeedDeskClient } from '../src/core/client';
 import { MemoryStorage } from '../src/core/storage';
-import type { InboxItem } from '../src/types';
+import type { InboxItem, Offer } from '../src/types';
 
-const offer = { offerId: 'o1', offeringId: 'winback', title: 'Come back', message: '50% off', impressionId: 'imp1' };
+const offer: Offer = { offerId: 'o1', offeringId: 'winback', title: 'Come back', message: '50% off', impressionId: 'imp1', purchaseMode: 'paywall', packageId: null };
+const { purchaseMode: _mode, packageId: _pkg, ...legacy } = offer;
 
 class FakeTransport implements Transport {
   requests: TransportRequest[] = [];
@@ -39,7 +40,7 @@ function setup(retention = true, inbox: InboxItem[] = []) {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-const push = { feeddesk: { type: 'offer', id: 'o1', ...offer, messageId: 'n1', deepLink: 'feeddesk://offer/o1' } };
+const push = { feeddesk: { type: 'offer', id: 'o1', ...legacy, messageId: 'n1', deepLink: 'feeddesk://offer/o1' } };
 
 describe('offer links', () => {
   it('opens a standalone offer card from a push and marks it seen', async () => {
@@ -73,6 +74,16 @@ describe('offer links', () => {
     await flush();
     expect(client.navigator.top).toEqual({ name: 'offer', offer });
     expect(transport.bodies('/sdk/v1/inbox/seen')).toEqual([{ ids: ['i1'] }]);
+    client.destroy();
+  });
+
+  it('reads direct purchase fields from a push', async () => {
+    const { client } = setup();
+    const direct = { feeddesk: { ...push.feeddesk, purchaseMode: 'direct', packageId: 'credit_1' } };
+    expect(client.handleNotification(direct)).toBe(true);
+    await flush();
+    await flush();
+    expect(client.navigator.top).toEqual({ name: 'offer', offer: { ...offer, purchaseMode: 'direct', packageId: 'credit_1' } });
     client.destroy();
   });
 

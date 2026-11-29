@@ -143,6 +143,22 @@ FeedDesk.init({ publishableKey, revenueCat: createRevenueCatPresenter({ purchase
 
 The add-on loads the offering with `Purchases.getOfferings()`, calls `RevenueCatUI.presentPaywall({ offering })` and reports `purchased` on success. Offer cards that the team sends in chat use the same flow.
 
+Direct purchase offers (`offer.purchaseMode === 'direct'`, e.g. a discounted one-time consumable) skip the paywall: the add-on finds the package `offer.packageId` in the offering (or its first package), calls `Purchases.purchasePackage(pkg)` and the App Store / Google Play sheet opens right away. The card button shows the store price (`pkg.product.priceString`). A custom presenter can implement the optional `purchase(offer)` and `price(offer)` methods; without them direct offers fall back to `present(offeringId)`. `onOfferTapped(offeringId, offer)` also receives `purchaseMode` and `packageId`. Older servers send neither field, which means `paywall`.
+
+Every tap ends in `onOfferResult(offer, result)` with `result` one of `'purchased' | 'cancelled' | 'unavailable'`. With a presenter the paywall outcome is mapped (`purchased` → `purchased`, `cancelled` / `restored` → `cancelled`, `error` / `not_presented` / `unavailable` → `unavailable`). With only `onOfferTapped`, return one of those strings (or a promise of one) to forward it; returning `'purchased'` also reports the `purchased` event, returning nothing skips `onOfferResult`. A tap that nothing handles gives `unavailable`. Errors thrown by the listener are ignored. Use it to grant what FeedDesk bought itself, e.g. credits from a direct-purchase offer, where your own paywall callbacks never run:
+
+```ts
+FeedDesk.init({
+  publishableKey,
+  revenueCat: createRevenueCatPresenter({ purchases: Purchases, revenueCatUI: RevenueCatUI }),
+  onOfferResult: (offer, result) => {
+    if (result === 'purchased' && offer.purchaseMode === 'direct') void credits.refresh();
+  },
+});
+```
+
+`onOfferResult` is a UI hint, not a receipt: keep the RevenueCat `CustomerInfo` listener (`Purchases.addCustomerInfoUpdateListener`) or your backend RevenueCat webhook as the reliable source for granting purchases.
+
 ## Example app
 
 ```sh

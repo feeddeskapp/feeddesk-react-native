@@ -3,9 +3,9 @@ import type { OfferPresenter } from '../src/retention/offer-presenter';
 import type { RetentionApi } from '../src/retention/retention-api';
 import { SurveyController } from '../src/retention/survey-controller';
 import { initialStep, nextStepFor, reduceSurvey, sanitizeReasons, type SurveyOutcome } from '../src/retention/survey-flow';
-import type { CancelReason, OfferEventType, SurveyAnswerResult } from '../src/types';
+import type { CancelReason, Offer, OfferEventType, SurveyAnswerResult } from '../src/types';
 
-const offer = { offerId: 'o1', offeringId: 'winback', title: 'Stay', message: 'Special', impressionId: 'imp1' };
+const offer: Offer = { offerId: 'o1', offeringId: 'winback', title: 'Stay', message: 'Special', impressionId: 'imp1', purchaseMode: 'paywall', packageId: null };
 
 describe('survey reducer', () => {
   it('branches on next', () => {

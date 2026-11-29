@@ -13,5 +13,5 @@ export { accelerometerShake, reactNativeShake, ShakeDetector, type ShakeSource }
 export { expoDeviceInfo, reactNativeDeviceInfo, type DeviceInfoSource, type DeviceSnapshot } from './context/device';
 export { parseDeepLink, parseNotification, type FeedDeskLink } from './links/links';
 export type { OfferPresenter, PaywallOutcome } from './retention/offer-presenter';
-export type { OfferTapHandler } from './retention/offer-service';
+export type { OfferResultHandler, OfferTapHandler } from './retention/offer-service';
 export type * from './types';
