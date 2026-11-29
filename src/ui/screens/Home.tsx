@@ -18,7 +18,7 @@ function FeedbackHome() {
       {TYPES.map((type) => (
         <Card key={type} onPress={() => client.navigator.push({ name: 'feedback', type })} label={t(`type.${type}.title`)}>
           <Row gap={12}>
-            <View style={[styles.glyph, { backgroundColor: theme.surfaceAlt }]}>
+            <View style={[styles.glyph, { backgroundColor: theme.surfaceAlt, borderRadius: theme.radius(12) }]}>
               <Txt variant="heading" color={theme.brand}>
                 {GLYPHS[type]}
               </Txt>
@@ -74,7 +74,7 @@ export function HomeContent(props: { tab: TabId }) {
 
 const styles = StyleSheet.create({
   list: { gap: 12 },
-  glyph: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, gap: 2 },
   tabBar: { flexGrow: 0, flexShrink: 0 },
   tabs: { gap: 8, paddingHorizontal: 16, paddingBottom: 10, alignItems: 'center' },

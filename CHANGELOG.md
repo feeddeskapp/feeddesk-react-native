@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Remote widget appearance (`widget.appearance`): light/dark colors, corner radius and font family from the panel or MCP; local `brandColor` and `theme` still win.
+- Tapping a FeedDesk push or inbox banner of type `offer` (win-back after a cancellation) opens a standalone offer card and reports shown, tapped and dismissed; it only opens when subscription recovery is enabled and the offer payload is present.
 - Team chat messages can carry buttons (`payload.actions`) that open the feedback form, bug report, feature request, requests board, roadmap or changelog; buttons for tabs the project has turned off are hidden.
 - `FeedDesk.show(tab, { exclusive: true })` and `FeedDesk.show({ tabs: [...] })` open the widget with only the given tabs; push, deep links and `openChat` stay unrestricted.
 - `<FeedDeskSupportSection />`: ready-made support list for settings screens with icons, descriptions and the chat unread badge.

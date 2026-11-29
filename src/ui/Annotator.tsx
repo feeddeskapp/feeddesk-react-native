@@ -167,7 +167,7 @@ export function Annotator(props: AnnotatorProps) {
             placeholder={t('annotate.textPlaceholder')}
             placeholderTextColor={theme.textMuted}
             accessibilityLabel={t('annotate.textPlaceholder')}
-            style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+            style={[styles.textInput, { color: theme.text, fontFamily: theme.fontFamily, borderRadius: theme.radius(10), borderColor: theme.border, backgroundColor: theme.surface }]}
           />
           <Button label={t('annotate.done')} onPress={addText} kind="secondary" />
         </Row>
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   tools: { flexWrap: 'wrap' },
   stage: { alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute' },
-  textInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, minHeight: 40 },
+  textInput: { flex: 1, borderWidth: 1, paddingHorizontal: 10, minHeight: 40 },
   actions: { gap: 10 },
   flex: { flex: 1 },
 });

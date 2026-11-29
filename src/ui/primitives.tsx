@@ -41,7 +41,7 @@ export function Txt(props: {
       numberOfLines={props.numberOfLines}
       style={[
         SIZES[props.variant ?? 'body'],
-        { color: props.color ?? (props.muted ? theme.textMuted : theme.text), writingDirection: dir.writingDirection, textAlign: props.center ? 'center' : dir.textAlign },
+        { color: props.color ?? (props.muted ? theme.textMuted : theme.text), fontFamily: theme.fontFamily, writingDirection: dir.writingDirection, textAlign: props.center ? 'center' : dir.textAlign },
         props.style,
       ]}
     >
@@ -77,10 +77,10 @@ export function Button(props: {
       accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(props.loading) }}
       disabled={disabled}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }, props.style]}
+      style={({ pressed }) => [styles.button, { backgroundColor: bg, borderRadius: theme.radius(12), opacity: disabled ? 0.55 : pressed ? 0.8 : 1 }, props.style]}
     >
       {props.loading ? <ActivityIndicator color={fg} /> : null}
-      <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.buttonText, { color: fg }]}>
+      <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.buttonText, { color: fg, fontFamily: theme.fontFamily }]}>
         {props.label}
       </Text>
     </Pressable>
@@ -119,6 +119,8 @@ export function Field(props: TextInputProps & { label?: string; error?: string |
           styles.input,
           {
             color: theme.text,
+            fontFamily: theme.fontFamily,
+            borderRadius: theme.radius(12),
             backgroundColor: theme.surface,
             borderColor: error ? theme.danger : theme.border,
             textAlign: dir.textAlign,
@@ -148,12 +150,12 @@ export function Chip(props: { label: string; selected: boolean; onPress: () => v
       onPress={props.onPress}
       style={[styles.chip, { backgroundColor: props.selected ? theme.brand : theme.surfaceAlt }]}
     >
-      <Text maxFontSizeMultiplier={1.5} style={{ color: props.selected ? theme.onBrand : theme.text, fontWeight: '600', fontSize: 13 }}>
+      <Text maxFontSizeMultiplier={1.5} style={{ color: props.selected ? theme.onBrand : theme.text, fontFamily: theme.fontFamily, fontWeight: '600', fontSize: 13 }}>
         {props.label}
       </Text>
       {props.badge ? (
         <View style={[styles.badge, { backgroundColor: theme.accent }]}>
-          <Text style={styles.badgeText}>{props.badge > 99 ? '99+' : props.badge}</Text>
+          <Text style={[styles.badgeText, { fontFamily: theme.fontFamily }]}>{props.badge > 99 ? '99+' : props.badge}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -162,7 +164,7 @@ export function Chip(props: { label: string; selected: boolean; onPress: () => v
 
 export function Card(props: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; label?: string }) {
   const { theme } = useUi();
-  const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, props.style];
+  const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: theme.radius(14) }, props.style];
   if (!props.onPress) return <View style={style}>{props.children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={props.label} onPress={props.onPress} style={({ pressed }) => [style, { opacity: pressed ? 0.85 : 1 }]}>
@@ -199,7 +201,6 @@ export function Message(props: { title: string; message?: string; action?: { lab
 const styles = StyleSheet.create({
   button: {
     minHeight: 46,
-    borderRadius: 12,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -209,10 +210,10 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 15, fontWeight: '600' },
   icon: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   field: { gap: 6 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  input: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 34, borderRadius: 17 },
   badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 14, gap: 6 },
+  card: { borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 6 },
   center: { padding: 24, alignItems: 'center', justifyContent: 'center', gap: 10 },
 });

@@ -132,8 +132,8 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
       ) : null}
       {client.canScreenshot ? (
         shot ? (
-          <Row style={[styles.shot, { borderColor: theme.border }]}>
-            <Image source={{ uri: shot.uri }} style={styles.thumb} accessibilityLabel={t('screenshot.add')} />
+          <Row style={[styles.shot, { borderColor: theme.border, borderRadius: theme.radius(12) }]}>
+            <Image source={{ uri: shot.uri }} style={[styles.thumb, { borderRadius: theme.radius(8) }]} accessibilityLabel={t('screenshot.add')} />
             <View style={styles.flex}>
               {client.canAnnotate ? <Button kind="ghost" label={t('screenshot.edit')} onPress={() => setAnnotating(true)} /> : null}
               <Button kind="ghost" label={t('screenshot.remove')} onPress={() => setShot(null)} />
@@ -155,7 +155,7 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
 const styles = StyleSheet.create({
   root: { gap: 14 },
   rating: { gap: 6 },
-  shot: { borderWidth: 1, borderRadius: 12, padding: 8 },
-  thumb: { width: 64, height: 110, borderRadius: 8, backgroundColor: '#000' },
+  shot: { borderWidth: 1, padding: 8 },
+  thumb: { width: 64, height: 110, backgroundColor: '#000' },
   flex: { flex: 1 },
 });

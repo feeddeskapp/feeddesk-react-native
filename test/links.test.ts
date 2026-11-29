@@ -11,7 +11,7 @@ describe('deep links', () => {
 
   it('maps links to tabs', () => {
     expect(tabForLink({ type: 'feedback', id: '1', messageId: null })).toBe('board');
-    expect(tabForLink({ type: 'offer', id: '1', messageId: null })).toBe('chat');
+    expect(tabForLink({ type: 'offer', id: '1', messageId: null })).toBeNull();
     expect(tabForLink({ type: 'survey', id: '1', messageId: null })).toBeNull();
   });
 });

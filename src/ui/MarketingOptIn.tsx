@@ -9,7 +9,7 @@ export function FeedDeskMarketingOptIn(props: { style?: StyleProp<ViewStyle>; on
   if (!client || !ui) return null;
   const { t, theme, dir } = ui;
   const value = client.marketingOptIn.value === true;
-  const text = { color: theme.text, textAlign: dir.textAlign, writingDirection: dir.writingDirection } as const;
+  const text = { color: theme.text, fontFamily: theme.fontFamily, textAlign: dir.textAlign, writingDirection: dir.writingDirection } as const;
   return (
     <View style={[styles.row, { flexDirection: dir.row }, props.style]}>
       <View style={styles.flex}>

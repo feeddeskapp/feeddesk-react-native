@@ -105,6 +105,10 @@ function SettingsScreen() {
 
 PII (emails, phones, card numbers, password/token fields) is masked on the device before anything is sent.
 
+## Appearance
+
+Colors (light and dark palettes), corner radius and font come from the panel (Project settings → Widget appearance) or the MCP tool `update_widget_appearance`, and apply on the next config refresh without an app update. `brandColor` and `theme` passed in code always win over the remote values. The font is only a family name: link it in your app (for example with `expo-font` or `react-native.config.js` assets) or the system font is used.
+
 ## Push
 
 ```ts

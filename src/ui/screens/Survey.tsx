@@ -29,7 +29,7 @@ export function SurveyScreen() {
                   accessibilityState={{ selected, checked: selected }}
                   accessibilityLabel={t(`survey.reason.${reason}`)}
                   onPress={() => controller.select(reason)}
-                  style={[styles.option, { borderColor: selected ? theme.brand : theme.border, backgroundColor: selected ? theme.surfaceAlt : theme.surface }]}
+                  style={[styles.option, { borderRadius: theme.radius(12), borderColor: selected ? theme.brand : theme.border, backgroundColor: selected ? theme.surfaceAlt : theme.surface }]}
                 >
                   <Row>
                     <View style={[styles.radio, { borderColor: selected ? theme.brand : theme.border }]}>
@@ -82,7 +82,7 @@ export function SurveyScreen() {
 const styles = StyleSheet.create({
   root: { gap: 12 },
   options: { gap: 8 },
-  option: { borderWidth: 1, borderRadius: 12, padding: 14 },
+  option: { borderWidth: 1, padding: 14 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   flex: { flex: 1 },

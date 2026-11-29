@@ -17,10 +17,10 @@ function VoteButton({ item }: { item: BoardItem }) {
       accessibilityState={{ selected: state.voted, disabled: locked || pending }}
       disabled={locked || pending}
       onPress={() => void client.board.toggleVote(item).catch(() => undefined)}
-      style={[styles.vote, { borderColor: state.voted ? theme.brand : theme.border, backgroundColor: state.voted ? theme.brand : theme.background }]}
+      style={[styles.vote, { borderRadius: theme.radius(12), borderColor: state.voted ? theme.brand : theme.border, backgroundColor: state.voted ? theme.brand : theme.background }]}
     >
       <Text style={{ color: state.voted ? theme.onBrand : theme.text, fontSize: 12 }}>▲</Text>
-      <Text maxFontSizeMultiplier={1.5} style={{ color: state.voted ? theme.onBrand : theme.text, fontWeight: '700' }}>
+      <Text maxFontSizeMultiplier={1.5} style={{ color: state.voted ? theme.onBrand : theme.text, fontFamily: theme.fontFamily, fontWeight: '700' }}>
         {state.voteCount}
       </Text>
     </Pressable>
@@ -138,7 +138,7 @@ export function BoardDetail(props: { id: string }) {
 
 const styles = StyleSheet.create({
   root: { gap: 12 },
-  vote: { width: 52, minHeight: 52, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  vote: { width: 52, minHeight: 52, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   itemRow: { alignItems: 'flex-start' },
   flex: { flex: 1, gap: 4 },
   list: { gap: 10 },

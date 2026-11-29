@@ -14,7 +14,24 @@ export interface RemoteConfig {
     retention?: boolean;
   };
   privacy?: { piiMasking?: boolean };
-  widget?: { position?: string; theme?: ThemeMode; showLauncher?: boolean; shakeToOpen?: boolean };
+  widget?: { position?: string; theme?: ThemeMode; showLauncher?: boolean; shakeToOpen?: boolean; appearance?: WidgetAppearance };
+}
+
+export interface AppearancePalette {
+  primary?: string;
+  onPrimary?: string;
+  accent?: string;
+  background?: string;
+  surface?: string;
+  text?: string;
+  mutedText?: string;
+  border?: string;
+}
+
+export interface WidgetAppearance {
+  fontFamily: string | null;
+  cornerRadius: number | null;
+  colors: { light: AppearancePalette; dark: AppearancePalette };
 }
 
 export interface UserTraits {

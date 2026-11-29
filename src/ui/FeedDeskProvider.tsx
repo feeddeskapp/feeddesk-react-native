@@ -25,7 +25,8 @@ import { FeedbackForm } from './screens/FeedbackForm';
 import { MyFeedbackList, MyFeedbackView } from './screens/MyFeedback';
 import { HomeContent, Tabs } from './screens/Home';
 import { SurveyScreen } from './screens/Survey';
-import { buildTheme } from './theme';
+import { OfferScreen } from './screens/Offer';
+import { clientTheme } from './theme';
 
 export interface FeedDeskProviderProps {
   children?: ReactNode;
@@ -76,10 +77,10 @@ function Host({ client, root }: { client: FeedDeskClient; root: RefObject<Compon
   const mode = client.themeMode;
   const dark = mode === 'dark' || (mode === 'auto' && scheme === 'dark');
   const translator = client.translator.value;
-  const brand = client.brandColor;
+  const remote = client.remoteConfig;
   const ui: FeedDeskUi = useMemo(
-    () => ({ client, t: translator.t, theme: buildTheme(dark, brand), dir: direction(translator.rtl, I18nManager.isRTL), screenshot }),
-    [client, translator, dark, brand, screenshot],
+    () => ({ client, t: translator.t, theme: clientTheme(dark, client), dir: direction(translator.rtl, I18nManager.isRTL), screenshot }),
+    [client, translator, dark, remote, screenshot],
   );
 
   useEffect(() => client.attachPresenter(), [client]);
@@ -119,6 +120,10 @@ function Host({ client, root }: { client: FeedDeskClient; root: RefObject<Compon
 function closeOrBack(client: FeedDeskClient, close: boolean): void {
   const top = client.navigator.top;
   if (top?.name === 'survey') return client.survey.close();
+  if (top?.name === 'offer') {
+    void client.offers.dismissed(top.offer);
+    return client.navigator.close();
+  }
   if (close) client.navigator.close();
   else client.navigator.back();
 }
@@ -137,6 +142,7 @@ function titleFor(client: FeedDeskClient, route: Route, t: (k: string) => string
     case 'thread':
       return t('chat.title');
     case 'survey':
+    case 'offer':
       return '';
   }
 }
@@ -151,7 +157,7 @@ function Sheet() {
   }, [slide]);
 
   if (!route) return null;
-  const canGoBack = client.navigator.stack.length > 1 && route.name !== 'survey';
+  const canGoBack = client.navigator.stack.length > 1 && route.name !== 'survey' && route.name !== 'offer';
   const fixed = route.name === 'thread';
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [600, 0] });
 
@@ -161,7 +167,7 @@ function Sheet() {
         <Pressable style={styles.fill} accessibilityRole="button" accessibilityLabel={t('action.close')} onPress={() => closeOrBack(client, true)} />
       </Animated.View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.kav} pointerEvents="box-none">
-        <Animated.View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.background, transform: [{ translateY }] }]}>
+        <Animated.View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.background, borderTopLeftRadius: theme.radius(22), borderTopRightRadius: theme.radius(22), transform: [{ translateY }] }]}>
           <View style={[styles.grabber, { backgroundColor: theme.border }]} />
           <View style={[styles.header, { flexDirection: dir.row }]}>
             {canGoBack ? <IconButton glyph={dir.rtl ? '›' : '‹'} size={30} label={t('action.back')} onPress={() => client.navigator.back()} /> : <View style={styles.headerSide} />}
@@ -214,13 +220,15 @@ function RouteView({ route }: { route: Route }) {
       );
     case 'survey':
       return <SurveyScreen />;
+    case 'offer':
+      return <OfferScreen offer={route.offer} />;
   }
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   kav: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { height: '92%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', paddingBottom: Platform.OS === 'ios' ? 24 : 8 },
+  sheet: { height: '92%', overflow: 'hidden', paddingBottom: Platform.OS === 'ios' ? 24 : 8 },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
   header: { alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6 },
   headerSide: { width: 36 },

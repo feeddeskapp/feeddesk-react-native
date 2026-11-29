@@ -78,7 +78,7 @@ function Attachments({ items, mine }: { items: ChatAttachment[]; mine: boolean }
       {items.map((a) =>
         a.mimeType.startsWith('image/') ? (
           <Pressable key={a.id} accessibilityRole="imagebutton" accessibilityLabel={a.fileName ?? 'image'} onPress={() => void Linking.openURL(a.url).catch(() => undefined)}>
-            <Image source={{ uri: a.url }} style={[styles.image, a.width && a.height ? { aspectRatio: a.width / a.height } : null]} resizeMode="cover" />
+            <Image source={{ uri: a.url }} style={[styles.image, { borderRadius: theme.radius(10) }, a.width && a.height ? { aspectRatio: a.width / a.height } : null]} resizeMode="cover" />
           </Pressable>
         ) : (
           <Pressable key={a.id} accessibilityRole="link" onPress={() => void Linking.openURL(a.url).catch(() => undefined)}>
@@ -124,7 +124,7 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
         </Txt>
       ) : null}
       {hasContent || !actions.length ? (
-        <View style={[styles.bubble, { backgroundColor: mine ? theme.bubbleMine : theme.bubbleTheirs, opacity: message.local === 'sending' ? 0.7 : 1 }]}>
+        <View style={[styles.bubble, { borderRadius: theme.radius(16), backgroundColor: mine ? theme.bubbleMine : theme.bubbleTheirs, opacity: message.local === 'sending' ? 0.7 : 1 }]}>
           {message.body ? <Txt color={mine ? theme.onBubbleMine : theme.text}>{message.body}</Txt> : null}
           {message.attachments.length ? <Attachments items={message.attachments} mine={mine} /> : null}
         </View>
@@ -279,7 +279,7 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
         </Row>
       ) : null}
       {error ? <Txt color={theme.danger}>{error}</Txt> : null}
-      <Row style={[styles.composer, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+      <Row style={[styles.composer, { borderRadius: theme.radius(22), borderColor: theme.border, backgroundColor: theme.surface }]}>
         {client.config.pickAttachment ? (
           uploading ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph="+" label={t('chat.attach')} onPress={() => void attach()} color={theme.brand} />
         ) : null}
@@ -295,7 +295,7 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
           multiline
           maxLength={5000}
           maxFontSizeMultiplier={1.8}
-          style={[styles.input, { color: theme.text, textAlign: dir.textAlign, writingDirection: dir.writingDirection }]}
+          style={[styles.input, { color: theme.text, fontFamily: theme.fontFamily, textAlign: dir.textAlign, writingDirection: dir.writingDirection }]}
         />
         {sending ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph={dir.rtl ? '◀' : '▶'} label={t('action.send')} onPress={() => void send()} color={theme.brand} />}
       </Row>
@@ -310,13 +310,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   unread: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  bubble: { maxWidth: '82%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
   attachments: { gap: 6 },
   actions: { gap: 6, maxWidth: '82%' },
   action: { alignSelf: 'stretch' },
-  image: { width: 200, height: undefined, aspectRatio: 1, borderRadius: 10 },
+  image: { width: 200, height: undefined, aspectRatio: 1 },
   underline: { textDecorationLine: 'underline' },
   pendingRow: { flexWrap: 'wrap' },
-  composer: { borderWidth: 1, borderRadius: 22, paddingHorizontal: 8, paddingVertical: 4, alignItems: 'flex-end' },
+  composer: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4, alignItems: 'flex-end' },
   input: { flex: 1, minHeight: 40, maxHeight: 120, fontSize: 15, paddingVertical: 8 },
 });

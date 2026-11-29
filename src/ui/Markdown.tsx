@@ -46,7 +46,7 @@ function Inline({ nodes }: { nodes: InlineNode[] }): ReactNode {
 export function Markdown({ source }: { source: string }) {
   const { theme, dir } = useUi();
   const blocks = useMemo(() => parseMarkdown(source), [source]);
-  const base = { color: theme.text, textAlign: dir.textAlign, writingDirection: dir.writingDirection } as const;
+  const base = { color: theme.text, fontFamily: theme.fontFamily, textAlign: dir.textAlign, writingDirection: dir.writingDirection } as const;
   const lines = (list: InlineNode[][]) =>
     list.map((line, i) => (
       <Fragment key={i}>
@@ -93,7 +93,7 @@ export function Markdown({ source }: { source: string }) {
             );
           case 'code':
             return (
-              <View key={i} style={[styles.pre, { backgroundColor: theme.surfaceAlt }]}>
+              <View key={i} style={[styles.pre, { backgroundColor: theme.surfaceAlt, borderRadius: theme.radius(8) }]}>
                 <Text style={[styles.code, { color: theme.text }]}>{b.text}</Text>
               </View>
             );
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 },
   quote: { borderLeftWidth: 3, paddingHorizontal: 10 },
   list: { gap: 4 },
-  pre: { padding: 10, borderRadius: 8 },
+  pre: { padding: 10 },
   rule: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
   flex: { flex: 1 },
 });

@@ -24,7 +24,7 @@ export function FeedDeskSupportSection(props: FeedDeskSupportSectionProps) {
   const rows = client.supportTabs(props.tabs);
   if (!rows.length) return null;
   const { t, theme, dir } = ui;
-  const text = { textAlign: dir.textAlign, writingDirection: dir.writingDirection } as const;
+  const text = { textAlign: dir.textAlign, writingDirection: dir.writingDirection, fontFamily: theme.fontFamily } as const;
   const showDescriptions = props.showDescriptions !== false;
   const unread = client.chatUnread;
   return (
@@ -34,7 +34,7 @@ export function FeedDeskSupportSection(props: FeedDeskSupportSectionProps) {
           {props.title ?? t('support.title')}
         </Text>
       )}
-      <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: theme.radius(12) }]}>
         {rows.map((tab, index) => {
           const title = t(`tab.${tab}`);
           const description = t(`support.${tab}.description`);
@@ -53,7 +53,7 @@ export function FeedDeskSupportSection(props: FeedDeskSupportSectionProps) {
                 index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border } : null,
               ]}
             >
-              <View style={[styles.icon, { backgroundColor: theme.surfaceAlt }]}>
+              <View style={[styles.icon, { backgroundColor: theme.surfaceAlt, borderRadius: theme.radius(8) }]}>
                 <Text maxFontSizeMultiplier={1.4} style={[styles.glyph, { color: theme.brand }]}>
                   {GLYPHS[tab]}
                 </Text>
@@ -70,7 +70,7 @@ export function FeedDeskSupportSection(props: FeedDeskSupportSectionProps) {
               </View>
               {badge > 0 ? (
                 <View importantForAccessibility="no-hide-descendants" style={[styles.badge, { backgroundColor: theme.accent }]}>
-                  <Text maxFontSizeMultiplier={1.4} style={styles.badgeText}>
+                  <Text maxFontSizeMultiplier={1.4} style={[styles.badgeText, { fontFamily: theme.fontFamily }]}>
                     {badge > 99 ? '99+' : badge}
                   </Text>
                 </View>
@@ -89,9 +89,9 @@ export function FeedDeskSupportSection(props: FeedDeskSupportSectionProps) {
 const styles = StyleSheet.create({
   section: { gap: 6 },
   header: { fontSize: 13, fontWeight: '600', paddingHorizontal: 4 },
-  group: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
+  group: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10 },
-  icon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 16, fontWeight: '600' },
   flex: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '500' },

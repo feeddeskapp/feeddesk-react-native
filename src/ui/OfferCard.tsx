@@ -4,7 +4,7 @@ import type { Offer } from '../types';
 import { useUi } from './context';
 import { Button, Txt } from './primitives';
 
-export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> | void; onDismiss?: () => void; trackShown?: boolean }) {
+export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> | void; onDismiss?: () => void; onHandled?: () => void; trackShown?: boolean }) {
   const { client, t, theme, dir } = useUi();
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -22,6 +22,7 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
       else {
         const result = await client.offers.tapped(offer);
         if (result === 'unhandled' || result === 'error' || result === 'not_presented') setUnavailable(true);
+        else props.onHandled?.();
       }
     } finally {
       setBusy(false);
@@ -29,8 +30,8 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
   };
 
   return (
-    <View accessible={false} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.brand }]}>
-      <View style={[styles.badge, { backgroundColor: theme.accent, alignSelf: dir.start }]}>
+    <View accessible={false} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.brand, borderRadius: theme.radius(16) }]}>
+      <View style={[styles.badge, { backgroundColor: theme.accent, borderRadius: theme.radius(8), alignSelf: dir.start }]}>
         <Txt variant="label" color="#FFFFFF">
           {t('offer.badge')}
         </Txt>
@@ -49,6 +50,6 @@ export function OfferCard(props: { offer: Offer; onTap?: () => Promise<unknown> 
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1.5, borderRadius: 16, padding: 16, gap: 10 },
-  badge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  card: { borderWidth: 1.5, padding: 16, gap: 10 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3 },
 });

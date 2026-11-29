@@ -3,7 +3,7 @@ import { parseDeepLink, type FeedDeskLink } from '../links/links';
 import type { InboxItem } from '../types';
 import type { EngagementApi } from './engagement-api';
 
-export const BANNER_KINDS: readonly string[] = ['roadmap_released', 'feedback_reply', 'chat_reply'];
+export const BANNER_KINDS: readonly string[] = ['roadmap_released', 'feedback_reply', 'chat_reply', 'offer'];
 
 export function linkOf(item: InboxItem): FeedDeskLink | null {
   const p = item.payload ?? {};
@@ -52,6 +52,10 @@ export class InboxState extends Observable {
 
   all(): readonly InboxItem[] {
     return this.items;
+  }
+
+  find(deepLink: string): InboxItem | undefined {
+    return this.items.find((i) => i.deepLink === deepLink);
   }
 
   banner(): InboxItem | null {

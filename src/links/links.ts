@@ -64,6 +64,10 @@ function findPayload(data: unknown, depth = 0): Record<string, unknown> | null {
   return null;
 }
 
+export function notificationPayload(data: unknown): Record<string, unknown> | null {
+  return findPayload(data);
+}
+
 export function parseNotification(data: unknown): FeedDeskLink | null {
   const payload = findPayload(data);
   if (!payload) return null;
@@ -80,7 +84,6 @@ export function parseNotification(data: unknown): FeedDeskLink | null {
 export function tabForLink(link: FeedDeskLink): TabId | null {
   switch (link.type) {
     case 'chat':
-    case 'offer':
       return 'chat';
     case 'roadmap':
       return 'roadmap';
