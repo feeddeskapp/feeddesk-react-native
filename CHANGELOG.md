@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Team chat messages can carry buttons (`payload.actions`) that open the feedback form, bug report, feature request, requests board, roadmap or changelog; buttons for tabs the project has turned off are hidden.
 - `FeedDesk.show(tab, { exclusive: true })` and `FeedDesk.show({ tabs: [...] })` open the widget with only the given tabs; push, deep links and `openChat` stay unrestricted.
 - `<FeedDeskSupportSection />`: ready-made support list for settings screens with icons, descriptions and the chat unread badge.
 

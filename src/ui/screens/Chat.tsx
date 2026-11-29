@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { chatActions } from '../../chat/actions';
 import type { ThreadMessage } from '../../chat/message-store';
 import { offerFromPayload } from '../../retention/offer-service';
 import type { ChatAttachment } from '../../types';
@@ -92,7 +93,7 @@ function Attachments({ items, mine }: { items: ChatAttachment[]; mine: boolean }
 }
 
 function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRead: boolean; onRetry(): void }) {
-  const { t, theme, dir } = useUi();
+  const { client, t, theme, dir } = useUi();
   const offer = message.kind === 'offer' ? offerFromPayload(message.payload, message.offerId) : null;
   if (offer) return <OfferCard offer={offer} />;
   if (message.sender === 'system' || message.kind === 'system') {
@@ -113,6 +114,8 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
   }
   const mine = message.sender === 'end_user';
   const align = mine ? dir.end : dir.start;
+  const actions = chatActions(message, client.tabs);
+  const hasContent = Boolean(message.body) || message.attachments.length > 0;
   return (
     <View style={{ alignItems: align, gap: 2 }}>
       {!mine ? (
@@ -120,10 +123,19 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
           {message.senderName ?? t('chat.team')}
         </Txt>
       ) : null}
-      <View style={[styles.bubble, { backgroundColor: mine ? theme.bubbleMine : theme.bubbleTheirs, opacity: message.local === 'sending' ? 0.7 : 1 }]}>
-        {message.body ? <Txt color={mine ? theme.onBubbleMine : theme.text}>{message.body}</Txt> : null}
-        {message.attachments.length ? <Attachments items={message.attachments} mine={mine} /> : null}
-      </View>
+      {hasContent || !actions.length ? (
+        <View style={[styles.bubble, { backgroundColor: mine ? theme.bubbleMine : theme.bubbleTheirs, opacity: message.local === 'sending' ? 0.7 : 1 }]}>
+          {message.body ? <Txt color={mine ? theme.onBubbleMine : theme.text}>{message.body}</Txt> : null}
+          {message.attachments.length ? <Attachments items={message.attachments} mine={mine} /> : null}
+        </View>
+      ) : null}
+      {actions.length ? (
+        <View style={[styles.actions, { alignItems: align }]}>
+          {actions.map((action) => (
+            <Button key={action.target} kind="secondary" label={t(action.labelKey)} onPress={() => client.show(action.type ?? action.tab)} style={styles.action} />
+          ))}
+        </View>
+      ) : null}
       {message.local === 'failed' ? (
         <Pressable accessibilityRole="button" onPress={onRetry}>
           <Txt variant="caption" color={theme.danger}>
@@ -300,6 +312,8 @@ const styles = StyleSheet.create({
   unread: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   bubble: { maxWidth: '82%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
   attachments: { gap: 6 },
+  actions: { gap: 6, maxWidth: '82%' },
+  action: { alignSelf: 'stretch' },
   image: { width: 200, height: undefined, aspectRatio: 1, borderRadius: 10 },
   underline: { textDecorationLine: 'underline' },
   pendingRow: { flexWrap: 'wrap' },
