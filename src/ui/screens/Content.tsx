@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ChangelogEntry, RoadmapColumn } from '../../types';
 import { useUi } from '../context';
+import { formatDate } from '../dates';
 import { Markdown } from '../Markdown';
 import { Card, Loading, Message, Row, Txt } from '../primitives';
 
@@ -16,17 +17,6 @@ function useLoad<T>(load: () => Promise<T>) {
   }, [load]);
   useEffect(run, [run]);
   return { data, failed, retry: run };
-}
-
-function formatDate(iso: string | null | undefined, locale: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  try {
-    return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
-  } catch {
-    return d.toISOString().slice(0, 10);
-  }
 }
 
 export function Roadmap() {

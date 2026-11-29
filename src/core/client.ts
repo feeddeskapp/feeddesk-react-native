@@ -24,7 +24,7 @@ import { DEFAULT_API_URL } from '../version';
 import type { FeedDeskConfig } from './config';
 import { FeedbackService } from './feedback';
 import { RestMyFeedbackApi, type MyFeedbackApi } from './my-feedback';
-import { Navigator, type Route } from './navigator';
+import { Navigator } from './navigator';
 import { Value } from './observable';
 import { JsonStore, MemoryStorage } from './storage';
 import { normalizeShow, resolveTabRestriction, supportTabs, tabChrome, type ShowOptions, type TabChrome, type TabResolution } from './tabs';
@@ -132,7 +132,7 @@ export class FeedDeskClient {
       key: config.publishableKey,
       socketFactory: config.socketFactory ?? null,
       context: () => this.context.build(this.maskPII),
-      onRead: (id) => void this.inbox.forgetChat(id),
+      onRead: () => void this.inbox.forgetChat(),
     });
     this.engagement = new RestEngagementApi(this.api);
     this.inbox = new InboxState(this.engagement);
@@ -191,7 +191,7 @@ export class FeedDeskClient {
   }
 
   get chatUnread(): number {
-    return this.chat.conversations.loaded ? this.chat.unread() : this.inbox.unreadChat();
+    return this.chat.unreadKnown ? this.chat.unread() : this.inbox.unreadChat();
   }
 
   get shakeEnabled(): boolean {
@@ -226,7 +226,7 @@ export class FeedDeskClient {
       void this.inbox.refresh(true);
       void this.checkSurvey(true);
     }
-    if (this.chat.connected || this.chat.conversations.loaded) {
+    if (this.chat.connected || this.chat.thread.loaded) {
       this.chat.clear();
       void this.chat.reconnect();
     }
@@ -300,11 +300,9 @@ export class FeedDeskClient {
     if (top?.name === 'home' && !resolution.tabs.includes(top.tab)) this.navigator.setTab(resolution.tabs[0]!);
   }
 
-  openChat(conversationId?: string | null): void {
+  openChat(): void {
     this.warnNoProvider();
-    const stack: Route[] = [{ name: 'home', tab: 'chat' }];
-    if (conversationId !== undefined) stack.push({ name: 'thread', conversationId });
-    this.navigator.open(stack);
+    this.navigator.open([{ name: 'home', tab: 'chat' }]);
   }
 
   hide(): void {
@@ -345,7 +343,7 @@ export class FeedDeskClient {
     }
     const tab = tabForLink(link);
     if (!tab) return false;
-    if (tab === 'chat') this.openChat(link.type === 'chat' && link.id ? link.id : undefined);
+    if (tab === 'chat') this.openChat();
     else if (link.type === 'feedback' && link.id) this.navigator.open([{ name: 'home', tab: 'feedback' }, { name: 'myFeedback' }, { name: 'feedbackDetail', id: link.id }]);
     else if (tab === 'board' && link.id) this.navigator.open([{ name: 'home', tab: 'board' }, { name: 'boardItem', id: link.id }]);
     else this.navigator.open([{ name: 'home', tab }]);
@@ -390,7 +388,7 @@ export class FeedDeskClient {
   }
 
   private onSurveyOutcome(outcome: SurveyOutcome): void {
-    if (outcome === 'open_chat') this.openChat(null);
+    if (outcome === 'open_chat') this.openChat();
     else if (outcome === 'report_bug') this.navigator.open([{ name: 'home', tab: 'feedback' }, { name: 'feedback', type: 'bug' }]);
     else this.navigator.close();
   }

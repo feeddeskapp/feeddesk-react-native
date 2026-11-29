@@ -68,7 +68,7 @@ FeedDesk.setScreen('PaymentScreen');          // or call from your navigation st
 FeedDesk.show();                              // or 'bug' | 'feature' | 'general' | 'board' | 'roadmap' | 'changelog' | 'chat'
 FeedDesk.show('roadmap', { exclusive: true }); // only the roadmap tab, no tab bar
 FeedDesk.show({ tabs: ['chat', 'feedback'] }); // only these tabs, in this order; the first is selected
-FeedDesk.openChat(conversationId?);
+FeedDesk.openChat();                          // the user's single chat thread
 FeedDesk.setMarketingOptIn(true);
 const unread = useFeedDeskUnread();
 <FeedDeskMarketingOptIn />                    // Apple 4.5.4 opt-in switch

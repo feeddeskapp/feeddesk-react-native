@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { chatActions } from '../../chat/actions';
-import type { ThreadMessage } from '../../chat/message-store';
+import { startsConversation, type ThreadMessage } from '../../chat/message-store';
 import { offerFromPayload } from '../../retention/offer-service';
 import type { ChatAttachment } from '../../types';
 import { useObservable, useUi } from '../context';
+import { formatDate } from '../dates';
 import { OfferCard } from '../OfferCard';
-import { Button, Card, IconButton, Loading, Message, Row, Txt } from '../primitives';
-
-function useChatBoot() {
-  const { client } = useUi();
-  useEffect(() => {
-    client.chat.connect();
-    void client.chat.loadStatus();
-    void client.chat.refreshConversations().catch(() => undefined);
-  }, [client]);
-}
+import { Button, IconButton, Loading, Row, Txt } from '../primitives';
 
 function StatusLine() {
   const { client, t, theme } = useUi();
@@ -28,46 +20,6 @@ function StatusLine() {
         {t(online ? 'chat.subtitle.online' : 'chat.subtitle.offline')}
       </Txt>
     </Row>
-  );
-}
-
-export function ChatHome(props: { onOpen(id: string | null): void }) {
-  const { client, t, theme } = useUi();
-  useObservable(client.chat);
-  useChatBoot();
-  const list = client.chat.conversations;
-  return (
-    <View style={styles.root}>
-      <StatusLine />
-      <Button label={t('chat.new')} onPress={() => props.onOpen(null)} />
-      {!list.loaded ? (
-        <Loading />
-      ) : !list.items.length ? (
-        <Message title={t('chat.empty.title')} message={t('chat.empty.message')} />
-      ) : (
-        list.items.map((c) => (
-          <Card key={c.id} onPress={() => props.onOpen(c.id)} label={[c.subject || t('chat.title'), c.lastMessagePreview, c.unread ? t('a11y.unread', { count: c.unread }) : ''].filter(Boolean).join(', ')}>
-            <Row>
-              <View style={styles.flex}>
-                <Txt variant="heading" numberOfLines={1}>
-                  {c.subject || t('chat.title')}
-                </Txt>
-                <Txt muted numberOfLines={2}>
-                  {c.lastMessagePreview ?? ''}
-                </Txt>
-              </View>
-              {c.unread ? (
-                <View style={[styles.unread, { backgroundColor: theme.accent }]}>
-                  <Txt variant="label" color="#FFFFFF">
-                    {String(c.unread)}
-                  </Txt>
-                </View>
-              ) : null}
-            </Row>
-          </Card>
-        ))
-      )}
-    </View>
   );
 }
 
@@ -151,28 +103,39 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
   );
 }
 
-export function ChatThread(props: { conversationId: string | null; onCreated(id: string): void }) {
+function ConversationDivider({ createdAt }: { createdAt: string }) {
+  const { client, theme } = useUi();
+  return (
+    <Row style={styles.divider}>
+      <View style={[styles.rule, { backgroundColor: theme.border }]} />
+      <Txt variant="caption" muted>
+        {formatDate(createdAt, client.languageTag)}
+      </Txt>
+      <View style={[styles.rule, { backgroundColor: theme.border }]} />
+    </Row>
+  );
+}
+
+export function ChatThread() {
   const { client, t, theme, dir } = useUi();
   useObservable(client.chat);
-  useChatBoot();
   const chat = client.chat;
-  const { conversationId } = props;
   const [text, setText] = useState('');
   const [pending, setPending] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
-    if (!conversationId) return;
-    chat.setActive(conversationId);
-    void chat.loadLatest(conversationId).then(() => chat.markRead(conversationId)).catch(() => undefined);
-    return () => chat.setActive(null);
-  }, [chat, conversationId]);
+    chat.connect();
+    void chat.loadStatus();
+    chat.setActive(true);
+    void chat.loadLatest().then(() => chat.markRead()).catch(() => undefined);
+    return () => chat.setActive(false);
+  }, [chat]);
 
-  const store = conversationId ? chat.thread(conversationId) : null;
-  const messages = store?.messages ?? [];
+  const store = chat.thread;
+  const messages = store.messages;
   const lastReadMine = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i]!;
@@ -180,9 +143,9 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
     }
     return null;
   }, [messages, chat.version()]);
-  const data = useMemo(() => messages.slice().reverse(), [messages, chat.version()]);
-  const conversation = conversationId ? chat.conversations.get(conversationId) : undefined;
-  const typing = conversationId ? chat.typingName(conversationId) : null;
+  const data = useMemo(() => messages.map((message, index) => ({ message, divider: startsConversation(messages, index) })).reverse(), [messages, chat.version()]);
+  const typing = chat.typingName();
+  const enabled = chat.status?.enabled !== false;
 
   const attach = async () => {
     const pick = client.config.pickAttachment;
@@ -209,35 +172,23 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
     setText('');
     setPending([]);
     try {
-      if (!conversationId) {
-        setSending(true);
-        const id = await chat.startConversation(body, attachments);
-        props.onCreated(id);
-      } else {
-        await chat.send(conversationId, body, attachments);
-      }
+      await chat.send(body, attachments);
     } catch {
-      if (!conversationId) {
-        setText(body);
-        setPending(attachments);
-      }
       setError(t('error.generic'));
-    } finally {
-      setSending(false);
     }
   };
 
   const loadOlder = async () => {
-    if (!conversationId || loadingOlder || !store?.hasMore) return;
+    if (loadingOlder || !store.hasMore) return;
     setLoadingOlder(true);
-    await chat.loadOlder(conversationId).catch(() => false);
+    await chat.loadOlder().catch(() => false);
     setLoadingOlder(false);
   };
 
   return (
     <View style={styles.thread}>
       <StatusLine />
-      {conversationId && store && !store.loaded ? (
+      {!store.loaded ? (
         <Loading />
       ) : (
         <FlatList
@@ -245,11 +196,11 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
           style={styles.flex}
           contentContainerStyle={styles.messages}
           data={data}
-          keyExtractor={(m) => m.id}
+          keyExtractor={(item) => item.message.id}
           onEndReachedThreshold={0.2}
           onEndReached={() => void loadOlder()}
           ListFooterComponent={loadingOlder ? <ActivityIndicator color={theme.brand} /> : undefined}
-          ListEmptyComponent={!conversationId ? <Txt muted center>{t('chat.empty.message')}</Txt> : undefined}
+          ListEmptyComponent={<Txt muted center>{t('chat.empty.message')}</Txt>}
           ListHeaderComponent={
             typing ? (
               <Txt variant="caption" muted>
@@ -257,16 +208,14 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
               </Txt>
             ) : undefined
           }
-          renderItem={({ item }) => (
-            <Bubble message={item} showRead={item.id === lastReadMine} onRetry={() => conversationId && void chat.send(conversationId, item.body ?? '', item.attachments, item).catch(() => undefined)} />
+          renderItem={({ item: { message, divider } }) => (
+            <View style={styles.item}>
+              {divider ? <ConversationDivider createdAt={message.createdAt} /> : null}
+              <Bubble message={message} showRead={message.id === lastReadMine} onRetry={() => void chat.send(message.body ?? '', message.attachments, message).catch(() => undefined)} />
+            </View>
           )}
         />
       )}
-      {conversation?.status === 'closed' ? (
-        <Txt variant="caption" muted center>
-          {t('chat.closed')}
-        </Txt>
-      ) : null}
       {pending.length ? (
         <Row style={styles.pendingRow}>
           {pending.map((a) => (
@@ -279,37 +228,40 @@ export function ChatThread(props: { conversationId: string | null; onCreated(id:
         </Row>
       ) : null}
       {error ? <Txt color={theme.danger}>{error}</Txt> : null}
-      <Row style={[styles.composer, { borderRadius: theme.radius(22), borderColor: theme.border, backgroundColor: theme.surface }]}>
-        {client.config.pickAttachment ? (
-          uploading ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph="+" label={t('chat.attach')} onPress={() => void attach()} color={theme.brand} />
-        ) : null}
-        <TextInput
-          value={text}
-          onChangeText={(v) => {
-            setText(v);
-            if (conversationId && v) chat.typing(conversationId);
-          }}
-          placeholder={t('chat.placeholder')}
-          placeholderTextColor={theme.textMuted}
-          accessibilityLabel={t('chat.placeholder')}
-          multiline
-          maxLength={5000}
-          maxFontSizeMultiplier={1.8}
-          style={[styles.input, { color: theme.text, fontFamily: theme.fontFamily, textAlign: dir.textAlign, writingDirection: dir.writingDirection }]}
-        />
-        {sending ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph={dir.rtl ? '◀' : '▶'} label={t('action.send')} onPress={() => void send()} color={theme.brand} />}
-      </Row>
+      {enabled ? (
+        <Row style={[styles.composer, { borderRadius: theme.radius(22), borderColor: theme.border, backgroundColor: theme.surface }]}>
+          {client.config.pickAttachment ? (
+            uploading ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph="+" label={t('chat.attach')} onPress={() => void attach()} color={theme.brand} />
+          ) : null}
+          <TextInput
+            value={text}
+            onChangeText={(v) => {
+              setText(v);
+              if (v) chat.typing();
+            }}
+            placeholder={t('chat.placeholder')}
+            placeholderTextColor={theme.textMuted}
+            accessibilityLabel={t('chat.placeholder')}
+            multiline
+            maxLength={5000}
+            maxFontSizeMultiplier={1.8}
+            style={[styles.input, { color: theme.text, fontFamily: theme.fontFamily, textAlign: dir.textAlign, writingDirection: dir.writingDirection }]}
+          />
+          <IconButton glyph={dir.rtl ? '◀' : '▶'} label={t('action.send')} onPress={() => void send()} color={theme.brand} />
+        </Row>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 12 },
   thread: { flex: 1, gap: 8 },
   messages: { gap: 10, paddingVertical: 8 },
   flex: { flex: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  unread: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  item: { gap: 10 },
+  divider: { gap: 8, alignItems: 'center', paddingVertical: 4 },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth },
   bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
   attachments: { gap: 6 },
   actions: { gap: 6, maxWidth: '82%' },

@@ -7,7 +7,6 @@ export type Route =
   | { name: 'boardItem'; id: string }
   | { name: 'myFeedback' }
   | { name: 'feedbackDetail'; id: string }
-  | { name: 'thread'; conversationId: string | null }
   | { name: 'survey' }
   | { name: 'offer'; offer: Offer };
 

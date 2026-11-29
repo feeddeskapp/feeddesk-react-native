@@ -2,7 +2,7 @@ import type { AuthProvider } from '../api/client';
 import { Observable } from '../core/observable';
 import type { ChatAttachment, ChatMessage, ChatStatus, FeedbackContext, PickedFile } from '../types';
 import type { ChatApi } from './chat-api';
-import { ConversationList, MessageStore, type ThreadMessage } from './message-store';
+import { MessageStore, type ThreadMessage } from './message-store';
 import { RealtimeConnection, type SocketFactory } from './realtime';
 
 export interface ChatHost {
@@ -12,7 +12,7 @@ export interface ChatHost {
   key: string;
   socketFactory: SocketFactory | null;
   context(): Promise<FeedbackContext>;
-  onRead(conversationId: string): void;
+  onRead(): void;
   onIncoming?(message: ChatMessage, visible: boolean): void;
   now?(): number;
 }
@@ -24,19 +24,21 @@ const PAGE = 30;
 type Payload = Record<string, unknown>;
 
 export class ChatController extends Observable {
-  readonly conversations = new ConversationList();
-  readonly threads = new Map<string, MessageStore>();
+  readonly thread = new MessageStore();
   status: ChatStatus | null = null;
   connected = false;
-  private readonly typingNames = new Map<string, { name: string | null; until: number }>();
+  unreadCount = 0;
+  unreadKnown = false;
+  private typingEntry: { name: string | null; until: number } | null = null;
   private realtime: RealtimeConnection | null = null;
-  private active: string | null = null;
+  private active = false;
   private foreground = true;
-  private lastTyping = new Map<string, number>();
-  private readTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private lastTyping = 0;
+  private readTimer: ReturnType<typeof setTimeout> | null = null;
+  private typingTimer: ReturnType<typeof setTimeout> | null = null;
+  private unreadTimer: ReturnType<typeof setTimeout> | null = null;
   private statusAt = 0;
-  private convTask: Promise<void> | null = null;
+  private latestTask: Promise<void> | null = null;
 
   constructor(private readonly host: ChatHost) {
     super();
@@ -82,25 +84,16 @@ export class ChatController extends Observable {
     this.foreground = foreground;
     if (foreground) {
       this.realtime?.nudge();
-      if (this.active) this.markRead(this.active);
+      if (this.active) this.markRead();
     }
   }
 
   unread(): number {
-    return this.conversations.totalUnread();
+    return this.unreadCount;
   }
 
-  thread(conversationId: string): MessageStore {
-    let store = this.threads.get(conversationId);
-    if (!store) {
-      store = new MessageStore(conversationId);
-      this.threads.set(conversationId, store);
-    }
-    return store;
-  }
-
-  typingName(conversationId: string): { name: string | null } | null {
-    const entry = this.typingNames.get(conversationId);
+  typingName(): { name: string | null } | null {
+    const entry = this.typingEntry;
     return entry && entry.until > this.now() ? { name: entry.name } : null;
   }
 
@@ -116,36 +109,39 @@ export class ChatController extends Observable {
     return this.status;
   }
 
-  refreshConversations(): Promise<void> {
-    this.convTask ??= this.host.api
-      .conversations()
-      .then((items) => {
-        this.conversations.replace(items);
-        if (this.active) {
-          const c = this.conversations.get(this.active);
-          if (c) c.unread = 0;
-        }
+  loadLatest(): Promise<void> {
+    this.latestTask ??= this.host.api
+      .messages(null, PAGE)
+      .then((page) => {
+        this.thread.applyPage(page, false);
+        this.applyUnread(page.unread);
         this.changed();
       })
       .finally(() => {
-        this.convTask = null;
+        this.latestTask = null;
       });
-    return this.convTask;
+    return this.latestTask;
   }
 
-  async loadLatest(conversationId: string): Promise<void> {
-    const page = await this.host.api.messages(conversationId, null, PAGE);
-    this.thread(conversationId).applyPage(page, false);
-    this.changed();
-  }
-
-  async loadOlder(conversationId: string): Promise<boolean> {
-    const store = this.thread(conversationId);
+  async loadOlder(): Promise<boolean> {
+    const store = this.thread;
     if (!store.hasMore || !store.nextBefore) return false;
-    const page = await this.host.api.messages(conversationId, store.nextBefore, PAGE);
+    const page = await this.host.api.messages(store.nextBefore, PAGE);
     store.applyPage(page, true);
     this.changed();
     return true;
+  }
+
+  async refreshUnread(): Promise<void> {
+    const page = await this.host.api.messages(null, 1);
+    this.applyUnread(page.unread);
+    this.changed();
+  }
+
+  private applyUnread(unread: number | undefined): void {
+    if (typeof unread !== 'number') return;
+    this.unreadCount = this.isVisible() ? 0 : unread;
+    this.unreadKnown = true;
   }
 
   async upload(file: PickedFile): Promise<ChatAttachment> {
@@ -162,35 +158,18 @@ export class ChatController extends Observable {
     };
   }
 
-  async startConversation(body: string, attachments: ChatAttachment[]): Promise<string> {
-    const context = await this.host.context().catch(() => undefined);
-    const res = await this.host.api.start({
-      message: body,
-      ...(attachments.length ? { attachmentIds: attachments.map((a) => a.id) } : {}),
-      ...(context ? { context } : {}),
-    });
-    const id = res.conversation.id;
-    this.conversations.upsert({ ...res.conversation, unread: 0, lastMessageAt: res.message.createdAt, lastMessagePreview: res.message.body });
-    const store = this.thread(id);
-    store.upsert(res.message);
-    store.loaded = true;
-    this.changed();
-    return id;
-  }
-
-  async send(conversationId: string, body: string, attachments: ChatAttachment[], retryOf?: ThreadMessage): Promise<void> {
-    const store = this.thread(conversationId);
+  async send(body: string, attachments: ChatAttachment[], retryOf?: ThreadMessage): Promise<void> {
+    const store = this.thread;
     const pending = retryOf ? (store.retry(retryOf.id) ?? retryOf) : store.addPending(body, attachments);
     this.changed();
     try {
-      const message = await this.host.api.send(conversationId, {
+      const context = await this.host.context().catch(() => undefined);
+      const message = await this.host.api.send({
         ...(pending.body ? { body: pending.body } : {}),
         ...(pending.attachments.length ? { attachmentIds: pending.attachments.map((a) => a.id) } : {}),
+        ...(context ? { context } : {}),
       });
       store.confirm(pending.id, message);
-      const c = this.conversations.get(conversationId);
-      if (c?.status === 'closed') c.status = 'open';
-      this.conversations.touch(message, false);
     } catch (e) {
       store.fail(pending.id);
       throw e;
@@ -199,52 +178,46 @@ export class ChatController extends Observable {
     }
   }
 
-  typing(conversationId: string): void {
+  typing(): void {
     const now = this.now();
-    if (now - (this.lastTyping.get(conversationId) ?? 0) < TYPING_THROTTLE) return;
-    this.lastTyping.set(conversationId, now);
-    this.realtime?.emit('typing', { conversationId });
+    if (now - this.lastTyping < TYPING_THROTTLE) return;
+    this.lastTyping = now;
+    this.realtime?.emit('typing', {});
   }
 
-  setActive(conversationId: string | null): void {
-    this.active = conversationId;
-    if (conversationId) this.markRead(conversationId);
+  setActive(active: boolean): void {
+    this.active = active;
+    if (active) this.markRead();
   }
 
-  isVisible(conversationId: string): boolean {
-    return this.active === conversationId && this.foreground;
+  isVisible(): boolean {
+    return this.active && this.foreground;
   }
 
-  markRead(conversationId: string): void {
-    const c = this.conversations.get(conversationId);
-    const last = this.thread(conversationId).lastTeamMessage();
-    const hadUnread = (c?.unread ?? 0) > 0 || (last !== undefined && last.readAt === null);
-    if (c && c.unread) {
-      c.unread = 0;
+  markRead(): void {
+    const last = this.thread.lastTeamMessage();
+    const hadUnread = this.unreadCount > 0 || (last !== undefined && last.readAt === null);
+    if (this.unreadCount) {
+      this.unreadCount = 0;
       this.changed();
     }
-    this.host.onRead(conversationId);
-    if (!hadUnread || this.readTimers.has(conversationId)) return;
-    this.readTimers.set(
-      conversationId,
-      setTimeout(() => {
-        this.readTimers.delete(conversationId);
-        void this.host.api.read(conversationId).catch(() => undefined);
-      }, 300),
-    );
+    this.host.onRead();
+    if (!hadUnread || this.readTimer) return;
+    this.readTimer = setTimeout(() => {
+      this.readTimer = null;
+      void this.host.api.read().catch(() => undefined);
+    }, 300);
   }
 
   receive(message: ChatMessage): void {
-    const conversationId = message.conversationId;
-    const known = this.conversations.get(conversationId);
-    const isNew = this.thread(conversationId).upsert(message);
-    const visible = this.isVisible(conversationId);
-    if (isNew) this.conversations.touch(message, !visible);
-    if (message.sender !== 'end_user') this.typingNames.delete(conversationId);
+    const isNew = this.thread.upsert(message);
+    const visible = this.isVisible();
+    const fromTeam = message.sender !== 'end_user';
+    if (isNew && fromTeam && !visible) this.unreadCount += 1;
+    if (fromTeam) this.typingEntry = null;
     this.changed();
-    if (isNew && message.sender !== 'end_user') this.host.onIncoming?.(message, visible);
-    if (visible && message.sender !== 'end_user') this.markRead(conversationId);
-    if (!known) void this.refreshConversations().catch(() => undefined);
+    if (isNew && fromTeam) this.host.onIncoming?.(message, visible);
+    if (visible && fromTeam) this.markRead();
   }
 
   private onSocket(event: string, raw: unknown): void {
@@ -266,64 +239,56 @@ export class ChatController extends Observable {
         return;
       }
       case 'conversation': {
-        if (typeof payload.id !== 'string') return;
-        const visible = this.isVisible(payload.id);
-        this.conversations.upsert({
-          id: payload.id,
-          ...(typeof payload.status === 'string' ? { status: payload.status } : {}),
-          ...(typeof payload.unread === 'number' ? { unread: visible ? 0 : payload.unread } : {}),
-        });
-        this.changed();
+        if (typeof payload.unread !== 'number' || this.isVisible()) return;
+        this.scheduleUnreadRefresh();
         return;
       }
       case 'typing': {
-        const id = payload.conversationId;
-        if (typeof id !== 'string') return;
-        this.typingNames.set(id, { name: typeof payload.name === 'string' ? payload.name : null, until: this.now() + TYPING_TIMEOUT });
-        const prev = this.typingTimers.get(id);
-        if (prev) clearTimeout(prev);
-        this.typingTimers.set(
-          id,
-          setTimeout(() => {
-            this.typingTimers.delete(id);
-            this.changed();
-          }, TYPING_TIMEOUT + 50),
-        );
+        this.typingEntry = { name: typeof payload.name === 'string' ? payload.name : null, until: this.now() + TYPING_TIMEOUT };
+        if (this.typingTimer) clearTimeout(this.typingTimer);
+        this.typingTimer = setTimeout(() => {
+          this.typingTimer = null;
+          this.changed();
+        }, TYPING_TIMEOUT + 50);
         this.changed();
         return;
       }
       case 'read': {
-        const id = payload.conversationId;
-        if (typeof id !== 'string') return;
-        if (this.thread(id).markReadUpTo(String(payload.readAt ?? new Date(this.now()).toISOString()))) this.changed();
+        const conversationId = typeof payload.conversationId === 'string' ? payload.conversationId : undefined;
+        if (this.thread.markReadUpTo(String(payload.readAt ?? new Date(this.now()).toISOString()), conversationId)) this.changed();
         return;
       }
     }
   }
 
+  private scheduleUnreadRefresh(): void {
+    if (this.unreadTimer) return;
+    this.unreadTimer = setTimeout(() => {
+      this.unreadTimer = null;
+      void this.refreshUnread().catch(() => undefined);
+    }, 300);
+  }
+
   private async resync(): Promise<void> {
-    await this.refreshConversations().catch(() => undefined);
-    const ids = Array.from(this.threads.values())
-      .filter((t) => t.loaded)
-      .map((t) => t.conversationId);
-    await Promise.all(ids.map((id) => this.loadLatest(id).catch(() => undefined)));
-    if (this.active) this.markRead(this.active);
+    if (this.thread.loaded) await this.loadLatest().catch(() => undefined);
+    else await this.refreshUnread().catch(() => undefined);
+    if (this.active) this.markRead();
   }
 
   clear(): void {
-    this.conversations.replace([]);
-    this.conversations.loaded = false;
-    this.threads.clear();
-    this.typingNames.clear();
-    this.active = null;
+    this.thread.clear();
+    this.unreadCount = 0;
+    this.unreadKnown = false;
+    this.typingEntry = null;
+    this.active = false;
     this.changed();
   }
 
   destroy(): void {
     this.disconnect();
-    this.readTimers.forEach((t) => clearTimeout(t));
-    this.readTimers.clear();
-    this.typingTimers.forEach((t) => clearTimeout(t));
-    this.typingTimers.clear();
+    for (const timer of [this.readTimer, this.typingTimer, this.unreadTimer]) if (timer) clearTimeout(timer);
+    this.readTimer = null;
+    this.typingTimer = null;
+    this.unreadTimer = null;
   }
 }

@@ -74,8 +74,8 @@ class FeedDeskFacade {
     this.run((c) => (typeof tab === 'object' && tab !== null ? c.show(tab) : c.show(tab, options)));
   }
 
-  openChat(conversationId?: string): void {
-    this.run((c) => c.openChat(conversationId));
+  openChat(): void {
+    this.run((c) => c.openChat());
   }
 
   hide(): void {

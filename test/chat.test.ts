@@ -1,7 +1,7 @@
 import type { AuthProvider } from '../src/api/client';
 import type { ChatApi } from '../src/chat/chat-api';
 import { ChatController } from '../src/chat/chat-controller';
-import { ConversationList, MessageStore } from '../src/chat/message-store';
+import { MessageStore, startsConversation } from '../src/chat/message-store';
 import type { ChatMessage } from '../src/types';
 
 const msg = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -20,7 +20,7 @@ const msg = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
 
 describe('message store', () => {
   it('merges pages, dedupes by id and keeps order', () => {
-    const store = new MessageStore('c1');
+    const store = new MessageStore();
     store.applyPage({ items: [msg('m3'), msg('m4')], hasMore: true, nextBefore: 'm3' }, false);
     store.applyPage({ items: [msg('m1'), msg('m2'), msg('m3')], hasMore: false, nextBefore: null }, true);
     expect(store.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
@@ -30,7 +30,7 @@ describe('message store', () => {
   });
 
   it('absorbs the realtime echo of a pending message', () => {
-    const store = new MessageStore('c1');
+    const store = new MessageStore();
     const pending = store.addPending('hello');
     expect(store.messages[0]!.local).toBe('sending');
     store.upsert(msg('m9', { sender: 'end_user', body: 'hello' }));
@@ -40,22 +40,31 @@ describe('message store', () => {
   });
 
   it('marks own messages read up to a timestamp', () => {
-    const store = new MessageStore('c1');
+    const store = new MessageStore();
     store.upsert(msg('m1', { sender: 'end_user' }));
     store.upsert(msg('m5', { sender: 'end_user' }));
     expect(store.markReadUpTo('2026-01-01T00:00:02Z')).toBe(true);
     expect(store.messages.map((m) => Boolean(m.readAt))).toEqual([true, false]);
   });
 
-  it('dedupes and sorts conversations', () => {
-    const list = new ConversationList();
-    list.replace([
-      { id: 'a', status: 'open', subject: null, unread: 1, lastMessageAt: '2026-01-01T00:00:00Z' },
-      { id: 'a', status: 'open', subject: null, unread: 1 },
-      { id: 'b', status: 'open', subject: null, unread: 2, lastMessageAt: '2026-01-02T00:00:00Z' },
-    ]);
-    expect(list.items.map((c) => c.id)).toEqual(['b', 'a']);
-    expect(list.totalUnread()).toBe(3);
+  it('scopes read receipts to a conversation', () => {
+    const store = new MessageStore();
+    store.upsert(msg('m1', { sender: 'end_user', conversationId: 'c1' }));
+    store.upsert(msg('m2', { sender: 'end_user', conversationId: 'c2' }));
+    expect(store.markReadUpTo('2026-01-01T00:00:09Z', 'c2')).toBe(true);
+    expect(store.messages.map((m) => Boolean(m.readAt))).toEqual([false, true]);
+  });
+
+  it('flags the first message of each new conversation', () => {
+    const messages = [msg('m1'), msg('m2'), msg('m3', { conversationId: 'c2' }), msg('m4', { conversationId: 'c2' })];
+    expect(messages.map((_, i) => startsConversation(messages, i))).toEqual([false, false, true, false]);
+  });
+
+  it('gives pending messages the current conversation', () => {
+    const store = new MessageStore();
+    expect(store.addPending('a').conversationId).toBe('');
+    store.upsert(msg('m1', { conversationId: 'c3' }));
+    expect(store.addPending('b').conversationId).toBe('c3');
   });
 });
 
@@ -90,18 +99,25 @@ class FakeSocket {
 
 describe('chat controller realtime', () => {
   const auth: AuthProvider = { token: async () => 't1', refresh: async () => 't2' };
-  const api = (): ChatApi & { reads: string[] } => {
-    const reads: string[] = [];
-    return {
-      reads,
+  const api = (): ChatApi & { reads: number; sent: unknown[]; pages: Array<[string | null, number]> } => {
+    const state = { reads: 0, sent: [] as unknown[], pages: [] as Array<[string | null, number]> };
+    return Object.assign(state, {
       status: async () => ({ enabled: true, online: true }),
-      conversations: async () => [{ id: 'c1', status: 'open', subject: null, unread: 0 }],
-      messages: async () => ({ items: [msg('m1')], hasMore: false, nextBefore: null }),
-      start: async () => ({ conversation: { id: 'c2', status: 'open', subject: null, unread: 0 }, message: msg('m1', { conversationId: 'c2', sender: 'end_user' }) }),
-      send: async (_id, body) => msg('m7', { sender: 'end_user', body: body.body ?? null }),
-      read: async (id) => void reads.push(id),
+      messages: async (before: string | null, limit: number) => {
+        state.pages.push([before, limit]);
+        return before
+          ? { items: [msg('m0')], hasMore: false, nextBefore: null, unread: 0 }
+          : { items: [msg('m1')], hasMore: true, nextBefore: 'm1', unread: 2 };
+      },
+      send: async (body: { body?: string }) => {
+        state.sent.push(body);
+        return msg('m7', { sender: 'end_user', body: body.body ?? null });
+      },
+      read: async () => {
+        state.reads += 1;
+      },
       upload: async () => ({ id: 'a1', url: 'https://x' }),
-    };
+    });
   };
 
   it('authenticates the socket, merges events and counts unread', async () => {
@@ -116,7 +132,8 @@ describe('chat controller realtime', () => {
       context: async () => ({ sdk: { name: 'x', version: '1' } }),
       onRead: () => undefined,
     });
-    await chat.refreshConversations();
+    await chat.loadLatest();
+    expect(chat.unread()).toBe(2);
     chat.connect();
     await Promise.resolve();
     expect(socket!.auth).toEqual({ key: 'pk_1', token: 't1' });
@@ -124,17 +141,18 @@ describe('chat controller realtime', () => {
     expect(chat.connected).toBe(true);
     socket!.fire('message', { conversationId: 'c1', message: msg('m2') });
     socket!.fire('message', { conversationId: 'c1', message: msg('m2') });
-    expect(chat.thread('c1').messages.map((m) => m.id)).toEqual(['m2']);
-    expect(chat.unread()).toBe(1);
+    expect(chat.thread.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
+    expect(chat.unread()).toBe(3);
     socket!.fire('typing', { conversationId: 'c1', name: 'Ayşe' });
-    expect(chat.typingName('c1')).toEqual({ name: 'Ayşe' });
-    socket!.fire('message', { conversationId: 'c1', message: msg('m3') });
-    expect(chat.typingName('c1')).toBeNull();
-    chat.setActive('c1');
+    expect(chat.typingName()).toEqual({ name: 'Ayşe' });
+    socket!.fire('message', { conversationId: 'c2', message: msg('m3', { conversationId: 'c2' }) });
+    expect(chat.typingName()).toBeNull();
+    expect(chat.thread.messages.map((m) => m.conversationId)).toEqual(['c1', 'c1', 'c2']);
+    chat.setActive(true);
     expect(chat.unread()).toBe(0);
-    chat.typing('c1');
-    chat.typing('c1');
-    expect(socket!.emitted).toEqual([['typing', { conversationId: 'c1' }]]);
+    chat.typing();
+    chat.typing();
+    expect(socket!.emitted).toEqual([['typing', {}]]);
     chat.destroy();
   });
 
@@ -157,9 +175,10 @@ describe('chat controller realtime', () => {
     chat.destroy();
   });
 
-  it('starts a conversation and confirms sent messages', async () => {
+  it('sends into the thread with context and pages older messages', async () => {
+    const chatApi = api();
     const chat = new ChatController({
-      api: api(),
+      api: chatApi,
       auth,
       socketUrl: 'http://api/sdk',
       key: 'pk_1',
@@ -167,10 +186,64 @@ describe('chat controller realtime', () => {
       context: async () => ({ sdk: { name: 'x', version: '1' } }),
       onRead: () => undefined,
     });
-    const id = await chat.startConversation('hi', []);
-    expect(id).toBe('c2');
-    await chat.send('c2', 'next', []);
-    expect(chat.thread('c2').messages.map((m) => m.id)).toEqual(['m1', 'm7']);
-    expect(chat.thread('c2').messages.every((m) => !m.local)).toBe(true);
+    await chat.loadLatest();
+    await chat.send('next', []);
+    expect(chatApi.sent).toEqual([{ body: 'next', context: { sdk: { name: 'x', version: '1' } } }]);
+    expect(chat.thread.messages.map((m) => m.id)).toEqual(['m1', 'm7']);
+    expect(chat.thread.messages.every((m) => !m.local)).toBe(true);
+    expect(await chat.loadOlder()).toBe(true);
+    expect(chatApi.pages).toEqual([[null, 30], ['m1', 30]]);
+    expect(chat.thread.messages.map((m) => m.id)).toEqual(['m0', 'm1', 'm7']);
+    expect(await chat.loadOlder()).toBe(false);
+  });
+
+  it('marks the whole thread read once', async () => {
+    jest.useFakeTimers();
+    const chatApi = api();
+    let forgotten = 0;
+    const chat = new ChatController({
+      api: chatApi,
+      auth,
+      socketUrl: 'http://api/sdk',
+      key: 'pk_1',
+      socketFactory: null,
+      context: async () => ({ sdk: { name: 'x', version: '1' } }),
+      onRead: () => void (forgotten += 1),
+    });
+    await chat.loadLatest();
+    chat.setActive(true);
+    chat.markRead();
+    jest.advanceTimersByTime(400);
+    expect(chatApi.reads).toBe(1);
+    expect(chat.unread()).toBe(0);
+    expect(forgotten).toBe(2);
+    chat.destroy();
+    jest.useRealTimers();
+  });
+
+  it('refreshes the thread unread count on conversation updates', async () => {
+    jest.useFakeTimers();
+    let socket: FakeSocket | null = null;
+    const chatApi = api();
+    const chat = new ChatController({
+      api: chatApi,
+      auth,
+      socketUrl: 'http://api/sdk',
+      key: 'pk_1',
+      socketFactory: (_url, options) => (socket = new FakeSocket(options)),
+      context: async () => ({ sdk: { name: 'x', version: '1' } }),
+      onRead: () => undefined,
+    });
+    chat.connect();
+    socket!.fire('connect');
+    socket!.fire('conversation', { id: 'c1', status: 'open', unread: 1 });
+    socket!.fire('conversation', { id: 'c2', status: 'open', unread: 1 });
+    jest.advanceTimersByTime(400);
+    jest.useRealTimers();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(chatApi.pages).toEqual([[null, 1]]);
+    expect(chat.unread()).toBe(2);
+    expect(chat.unreadKnown).toBe(true);
+    chat.destroy();
   });
 });

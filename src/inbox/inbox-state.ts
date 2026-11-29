@@ -91,8 +91,8 @@ export class InboxState extends Observable {
     return this.markSeen(ids);
   }
 
-  forgetChat(conversationId: string): Promise<void> {
-    const ids = this.items.filter((i) => i.kind === 'chat_reply' && linkOf(i)?.id === conversationId).map((i) => i.id);
+  forgetChat(): Promise<void> {
+    const ids = this.items.filter((i) => i.kind === 'chat_reply').map((i) => i.id);
     return this.markSeen(ids);
   }
 

@@ -160,16 +160,6 @@ export interface ChatStatus {
   businessHours?: unknown;
 }
 
-export interface Conversation {
-  id: string;
-  status: 'open' | 'closed' | string;
-  subject: string | null;
-  lastMessageAt?: string | null;
-  lastMessagePreview?: string | null;
-  unread: number;
-  createdAt?: string;
-}
-
 export interface ChatAttachment {
   id: string;
   kind: string;
@@ -199,6 +189,7 @@ export interface MessagePage {
   items: ChatMessage[];
   hasMore: boolean;
   nextBefore: string | null;
+  unread?: number;
 }
 
 export type CancelReason = 'too_expensive' | 'not_using' | 'missing_feature' | 'technical_issue' | 'other';

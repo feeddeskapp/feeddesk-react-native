@@ -20,7 +20,6 @@ import { InboxBanner } from './InboxBanner';
 import { direction, FeedDeskUiContext, useObservable, useUi, type FeedDeskUi, type ScreenshotTarget } from './context';
 import { IconButton, Txt } from './primitives';
 import { BoardDetail } from './screens/Board';
-import { ChatThread } from './screens/Chat';
 import { FeedbackForm } from './screens/FeedbackForm';
 import { MyFeedbackList, MyFeedbackView } from './screens/MyFeedback';
 import { HomeContent, Tabs } from './screens/Home';
@@ -139,8 +138,6 @@ function titleFor(client: FeedDeskClient, route: Route, t: (k: string) => string
     case 'myFeedback':
     case 'feedbackDetail':
       return t('myFeedback.title');
-    case 'thread':
-      return t('chat.title');
     case 'survey':
     case 'offer':
       return '';
@@ -158,7 +155,7 @@ function Sheet() {
 
   if (!route) return null;
   const canGoBack = client.navigator.stack.length > 1 && route.name !== 'survey' && route.name !== 'offer';
-  const fixed = route.name === 'thread';
+  const fixed = route.name === 'home' && route.tab === 'chat';
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [600, 0] });
 
   return (
@@ -210,14 +207,6 @@ function RouteView({ route }: { route: Route }) {
       return <MyFeedbackList onOpen={(id) => client.navigator.push({ name: 'feedbackDetail', id })} />;
     case 'feedbackDetail':
       return <MyFeedbackView id={route.id} />;
-    case 'thread':
-      return (
-        <ChatThread
-          key={route.conversationId ?? 'new'}
-          conversationId={route.conversationId}
-          onCreated={(id) => client.navigator.replaceTop({ name: 'thread', conversationId: id })}
-        />
-      );
     case 'survey':
       return <SurveyScreen />;
     case 'offer':

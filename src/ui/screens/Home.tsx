@@ -3,7 +3,7 @@ import type { FeedbackType, TabId } from '../../types';
 import { useObservable, useUi } from '../context';
 import { Card, Chip, Row, Txt } from '../primitives';
 import { BoardList } from './Board';
-import { ChatHome } from './Chat';
+import { ChatThread } from './Chat';
 import { Changelog, Roadmap } from './Content';
 
 const TYPES: FeedbackType[] = ['bug', 'feature', 'general'];
@@ -66,7 +66,7 @@ export function HomeContent(props: { tab: TabId }) {
     case 'changelog':
       return <Changelog />;
     case 'chat':
-      return <ChatHome onOpen={(conversationId) => client.navigator.push({ name: 'thread', conversationId })} />;
+      return <ChatThread />;
     default:
       return <FeedbackHome />;
   }

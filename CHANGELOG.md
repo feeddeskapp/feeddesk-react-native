@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Chat is one continuous thread: the chat tab opens the conversation directly with the composer, older messages load on scroll and a date divider marks where a new conversation began. `openChat()` takes no id; `feeddesk://chat/<id>` links open the thread.
 - Remote widget appearance (`widget.appearance`): light/dark colors, corner radius and font family from the panel or MCP; local `brandColor` and `theme` still win.
 - Tapping a FeedDesk push or inbox banner of type `offer` (win-back after a cancellation) opens a standalone offer card and reports shown, tapped and dismissed; it only opens when subscription recovery is enabled and the offer payload is present.
 - Team chat messages can carry buttons (`payload.actions`) that open the feedback form, bug report, feature request, requests board, roadmap or changelog; buttons for tabs the project has turned off are hidden.
