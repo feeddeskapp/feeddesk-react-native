@@ -193,6 +193,7 @@ export function ChatThread() {
       ) : (
         <FlatList
           inverted
+          keyboardShouldPersistTaps="handled"
           style={styles.flex}
           contentContainerStyle={styles.messages}
           data={data}
