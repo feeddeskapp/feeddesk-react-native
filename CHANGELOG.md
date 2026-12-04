@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.1
 
 - Chat is one continuous thread: the chat tab opens the conversation directly with the composer, older messages load on scroll and a date divider marks where a new conversation began. `openChat()` takes no id; `feeddesk://chat/<id>` links open the thread.
 - Remote widget appearance (`widget.appearance`): light/dark colors, corner radius and font family from the panel or MCP; local `brandColor` and `theme` still win.

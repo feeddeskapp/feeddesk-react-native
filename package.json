@@ -1,6 +1,6 @@
 {
   "name": "@feeddesk/react-native",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "FeedDesk React Native SDK: in-app feedback, feature board, roadmap, changelog, live chat and subscription retention.",
   "license": "MIT",
   "homepage": "https://github.com/feeddeskapp/feeddesk-react-native#readme",
