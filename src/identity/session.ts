@@ -8,6 +8,7 @@ import type { RemoteConfig, UserTraits } from '../types';
 export interface IdentityEnvironment {
   locale(): string;
   timezone(): string | undefined;
+  country?(): string | undefined;
   platform(): 'ios' | 'android' | 'web';
   appVersion(): Promise<string | undefined>;
 }
@@ -144,6 +145,8 @@ export class Session implements AuthProvider {
     };
     const tz = this.env.timezone();
     if (tz) body.timezone = tz;
+    const country = this.env.country?.();
+    if (country) body.country = country;
     if (this.identity.userId) body.userId = this.identity.userId;
     if (typeof t.email === 'string' && t.email) body.email = t.email;
     if (typeof t.name === 'string' && t.name) body.name = t.name;

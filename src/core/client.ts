@@ -10,7 +10,7 @@ import { ContextBuilder } from '../context/context';
 import { LayeredDeviceInfo, PlatformDeviceInfo, type DeviceSnapshot, type PlatformLike } from '../context/device';
 import { Translator } from '../i18n/translator';
 import { AVAILABLE_LOCALES } from '../i18n/generated/catalog';
-import { deviceLocale, deviceTimezone, mapLocale, resolveLocale } from '../i18n/locale';
+import { deviceCountry, deviceLocale, deviceTimezone, mapLocale, resolveLocale } from '../i18n/locale';
 import { Session } from '../identity/session';
 import { RestEngagementApi, type EngagementApi, type PushPlatform, type PushProvider, type PushRegistration } from '../inbox/engagement-api';
 import { InboxState } from '../inbox/inbox-state';
@@ -108,6 +108,7 @@ export class FeedDeskClient {
     this.session = new Session(this.api, new JsonStore(config.storage ?? new MemoryStorage()), `${apiUrl}|${config.publishableKey}`, {
       locale: () => this.languageTag,
       timezone: deviceTimezone,
+      country: deviceCountry,
       platform: () => (env.platform.OS === 'ios' ? 'ios' : env.platform.OS === 'android' ? 'android' : 'web'),
       appVersion: () => this.device.snapshot().then((s) => s.appVersion),
     });

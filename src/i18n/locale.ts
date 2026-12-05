@@ -46,3 +46,13 @@ export function deviceTimezone(): string | undefined {
     return undefined;
   }
 }
+
+export function deviceCountry(): string | undefined {
+  try {
+    const tag = Intl.DateTimeFormat().resolvedOptions().locale;
+    const region = tag.split(/[-_]/).slice(1).find((part) => /^[A-Za-z]{2}$/.test(part));
+    return region?.toUpperCase();
+  } catch {
+    return undefined;
+  }
+}

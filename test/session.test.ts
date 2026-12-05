@@ -30,6 +30,7 @@ function setup(storage = new MemoryStorage()) {
   const session = new Session(api, new JsonStore(storage), 'scope', {
     locale: () => 'tr-TR',
     timezone: () => 'Europe/Istanbul',
+    country: () => 'TR',
     platform: () => 'ios',
     appVersion: async () => '1.2.3',
   });
