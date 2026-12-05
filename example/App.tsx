@@ -6,12 +6,14 @@ import {
   FeedDeskSupportSection,
   accelerometerShake,
   expoDeviceInfo,
+  expoMediaPicker,
   useFeedDeskClient,
   useFeedDeskUnread,
   type TabId,
 } from '@feeddesk/react-native';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Accelerometer } from 'expo-sensors';
 import { StatusBar } from 'expo-status-bar';
@@ -29,12 +31,7 @@ FeedDesk.init({
   shake: accelerometerShake(Accelerometer),
   deviceInfo: expoDeviceInfo(Device, Application),
   captureConsole: true,
-  pickAttachment: async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    const asset = result.canceled ? null : result.assets[0];
-    if (!asset) return null;
-    return { uri: asset.uri, name: asset.fileName ?? 'image.jpg', type: asset.mimeType ?? 'image/jpeg' };
-  },
+  mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker),
   onOfferTapped: (offeringId) => Alert.alert('Offer tapped', `Present the RevenueCat paywall for offering "${offeringId}".`),
 });
 

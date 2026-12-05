@@ -1,3 +1,10 @@
+## 0.2.0
+
+- Chat attach (+) button opens one option sheet like the Swift SDK: screenshot (with `viewShot`), Choose photo, Choose PDF file and your `pickAttachment` source.
+- New `mediaPicker` option with ready adapters: `expoMediaPicker(ImagePicker, DocumentPicker)` (expo-image-picker + expo-document-picker) and `reactNativeMediaPicker(ImagePicker, DocumentPicker)` (react-native-image-picker + @react-native-documents/picker). HEIC photos are requested in a compatible (JPEG) form.
+- Fix: file uploads (chat attachments, feedback screenshots) are sent with `XMLHttpRequest`, because Expo's `fetch` rejects React Native `{ uri, name, type }` form parts ("Unsupported FormDataPart implementation").
+- Up to 5 attachments per message; PNG, JPEG, WebP and PDF up to 10 MB are checked before upload, image previews in the composer.
+
 ## 0.1.1
 
 - Chat is one continuous thread: the chat tab opens the conversation directly with the composer, older messages load on scroll and a date divider marks where a new conversation began. `openChat()` takes no id; `feeddesk://chat/<id>` links open the thread.

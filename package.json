@@ -1,6 +1,6 @@
 {
   "name": "@feeddesk/react-native",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "FeedDesk React Native SDK: in-app feedback, feature board, roadmap, changelog, live chat and subscription retention.",
   "license": "MIT",
   "homepage": "https://github.com/feeddeskapp/feeddesk-react-native#readme",
@@ -70,7 +70,11 @@
     "react-native-shake": ">=5.0.0",
     "expo-sensors": ">=13.0.0",
     "react-native-purchases": ">=8.0.0",
-    "react-native-purchases-ui": ">=8.0.0"
+    "react-native-purchases-ui": ">=8.0.0",
+    "expo-image-picker": ">=16.0.0",
+    "expo-document-picker": ">=13.0.0",
+    "react-native-image-picker": ">=7.0.0",
+    "@react-native-documents/picker": ">=10.0.0"
   },
   "peerDependenciesMeta": {
     "@react-native-async-storage/async-storage": {
@@ -95,6 +99,18 @@
       "optional": true
     },
     "react-native-purchases-ui": {
+      "optional": true
+    },
+    "expo-image-picker": {
+      "optional": true
+    },
+    "expo-document-picker": {
+      "optional": true
+    },
+    "react-native-image-picker": {
+      "optional": true
+    },
+    "@react-native-documents/picker": {
       "optional": true
     }
   },

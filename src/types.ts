@@ -228,6 +228,7 @@ export interface PickedFile {
   uri: string;
   name: string;
   type: string;
+  size?: number;
 }
 
 export interface UploadedAttachment {

@@ -7,7 +7,7 @@ In-app feedback (bug / feature / rating), screenshots with annotation, feature b
 ```sh
 npm install @feeddesk/react-native
 # recommended optional peers (all work in Expo Go)
-npx expo install @react-native-async-storage/async-storage react-native-view-shot react-native-svg expo-sensors
+npx expo install @react-native-async-storage/async-storage react-native-view-shot react-native-svg expo-sensors expo-image-picker expo-document-picker
 ```
 
 | Optional peer | Enables | Without it |
@@ -16,6 +16,7 @@ npx expo install @react-native-async-storage/async-storage react-native-view-sho
 | `react-native-view-shot` | screenshots | no screenshot button |
 | `react-native-svg` (+ view-shot) | draw / arrow / text / blur annotation | screenshot attached as is |
 | `expo-sensors` or `react-native-shake` | shake to open | open from code only |
+| `expo-image-picker` + `expo-document-picker`, or `react-native-image-picker` + `@react-native-documents/picker` | "Choose photo" / "Choose PDF file" in the chat attach (+) sheet | screenshot and `pickAttachment` only |
 | `react-native-device-info` or `expo-device` + `expo-application` | device model, app version | `Platform` values + `appVersion` from config |
 | `react-native-purchases` + `react-native-purchases-ui` | paywall for retention offers | `onOfferTapped` callback |
 
@@ -37,7 +38,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ViewShot from 'react-native-view-shot';
 import * as Svg from 'react-native-svg';
 import { Accelerometer } from 'expo-sensors';
-import { accelerometerShake } from '@feeddesk/react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { accelerometerShake, expoMediaPicker } from '@feeddesk/react-native';
 
 FeedDesk.init({
   publishableKey: 'pk_live_...',
@@ -50,10 +53,13 @@ FeedDesk.init({
   svg: Svg,
   shake: accelerometerShake(Accelerometer),
   captureConsole: true,           // opt-in console capture (last 50)
-  pickAttachment: async () => ({ uri, name, type }), // chat attachments
+  mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker), // chat photo + PDF
+  pickAttachment: async () => ({ uri, name, type }), // optional extra source in the attach sheet
   onOfferTapped: (offeringId) => {},
 });
 ```
+
+Bare React Native: `mediaPicker: reactNativeMediaPicker(require('react-native-image-picker'), require('@react-native-documents/picker'))`. The chat accepts PNG, JPEG, WebP and PDF, up to 10 MB each and 5 per message. On iOS, add `NSPhotoLibraryUsageDescription` to `Info.plist` (Expo: the `expo-image-picker` config plugin `photosPermission`).
 
 `init` only stores the configuration; identify and network work run in the background after the provider mounts.
 

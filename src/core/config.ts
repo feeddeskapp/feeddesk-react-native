@@ -1,4 +1,5 @@
 import type { Transport } from '../api/transport';
+import type { MediaPicker } from '../attachments/media-picker';
 import type { SocketFactory } from '../chat/realtime';
 import type { DeviceInfoSource } from '../context/device';
 import type { OfferPresenter } from '../retention/offer-presenter';
@@ -36,6 +37,7 @@ export interface FeedDeskConfig {
   svg?: SvgModule;
   shake?: ShakeSource;
   shakeToOpen?: boolean;
+  mediaPicker?: MediaPicker;
   pickAttachment?: () => Promise<PickedFile | null>;
   captureConsole?: boolean;
   piiMasking?: boolean;

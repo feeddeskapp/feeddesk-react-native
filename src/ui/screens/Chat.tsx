@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, Tex
 import { chatActions } from '../../chat/actions';
 import { startsConversation, type ThreadMessage } from '../../chat/message-store';
 import { offerFromPayload } from '../../retention/offer-service';
-import type { ChatAttachment } from '../../types';
+import { isAcceptedFile, MAX_ATTACHMENTS } from '../../attachments/media-picker';
+import type { ChatAttachment, PickedFile } from '../../types';
 import { useObservable, useUi } from '../context';
 import { formatDate } from '../dates';
 import { OfferCard } from '../OfferCard';
@@ -116,13 +117,77 @@ function ConversationDivider({ createdAt }: { createdAt: string }) {
   );
 }
 
+type AttachSource = 'screenshot' | 'photo' | 'pdf' | 'custom';
+
+const SOURCE_LABELS: Record<AttachSource, { glyph: string; key: string }> = {
+  screenshot: { glyph: '▣', key: 'screenshot.add' },
+  photo: { glyph: '▨', key: 'chat.attachPhoto' },
+  pdf: { glyph: '▤', key: 'chat.attachPdf' },
+  custom: { glyph: '+', key: 'chat.attach' },
+};
+
+function AttachSheet({ sources, onChoose, onClose }: { sources: AttachSource[]; onChoose(source: AttachSource): void; onClose(): void }) {
+  const { t, theme } = useUi();
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('action.cancel')} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]} />
+      <View style={[styles.sheet, { backgroundColor: theme.surface, borderRadius: theme.radius(16), borderColor: theme.border }]}>
+        {sources.map((source) => (
+          <Pressable
+            key={source}
+            testID={`feeddesk.chat.attach.${source}`}
+            accessibilityRole="button"
+            onPress={() => onChoose(source)}
+            style={({ pressed }) => [styles.option, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Txt color={theme.brand}>{SOURCE_LABELS[source].glyph}</Txt>
+            <Txt style={styles.flex}>{t(SOURCE_LABELS[source].key)}</Txt>
+          </Pressable>
+        ))}
+        <View style={[styles.rule, { backgroundColor: theme.border }]} />
+        <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.option, styles.cancel, { opacity: pressed ? 0.6 : 1 }]}>
+          <Txt color={theme.brand}>{t('action.cancel')}</Txt>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function PendingAttachments({ items, onRemove }: { items: ChatAttachment[]; onRemove(id: string): void }) {
+  const { t, theme } = useUi();
+  return (
+    <Row style={styles.pendingRow}>
+      {items.map((a) => (
+        <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={`${t('screenshot.remove')}: ${a.fileName ?? ''}`} onPress={() => onRemove(a.id)}>
+          {a.mimeType.startsWith('image/') ? (
+            <Image source={{ uri: a.url }} style={[styles.thumb, { borderRadius: theme.radius(8) }]} />
+          ) : (
+            <View style={[styles.thumb, styles.fileThumb, { borderRadius: theme.radius(8), backgroundColor: theme.surfaceAlt }]}>
+              <Txt variant="caption" color={theme.brand}>
+                PDF
+              </Txt>
+              <Txt variant="caption" muted numberOfLines={1}>
+                {a.fileName ?? 'file'}
+              </Txt>
+            </View>
+          )}
+          <View style={[styles.remove, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Txt variant="caption">×</Txt>
+          </View>
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+
 export function ChatThread() {
-  const { client, t, theme, dir } = useUi();
+  const { client, t, theme, dir, screenshot } = useUi();
   useObservable(client.chat);
   const chat = client.chat;
   const [text, setText] = useState('');
   const [pending, setPending] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
@@ -147,16 +212,41 @@ export function ChatThread() {
   const typing = chat.typingName();
   const enabled = chat.status?.enabled !== false;
 
-  const attach = async () => {
-    const pick = client.config.pickAttachment;
-    if (!pick) return;
+  const media = client.config.mediaPicker;
+  const custom = client.config.pickAttachment;
+  const sources: AttachSource[] = [
+    ...(client.config.viewShot ? (['screenshot'] as const) : []),
+    ...(media ? (['photo', 'pdf'] as const) : []),
+    ...(custom ? (['custom'] as const) : []),
+  ];
+  const remaining = MAX_ATTACHMENTS - pending.length;
+
+  const pickFrom = async (source: AttachSource): Promise<PickedFile[]> => {
+    if (source === 'photo') return media ? media.pickImages(remaining) : [];
+    if (source === 'pdf') {
+      const file = media ? await media.pickPdf() : null;
+      return file ? [file] : [];
+    }
+    if (source === 'custom') {
+      const file = custom ? await custom() : null;
+      return file ? [file] : [];
+    }
+    const shot = await screenshot.capture();
+    return shot ? [{ uri: shot.uri, name: 'screenshot.jpg', type: 'image/jpeg' }] : [];
+  };
+
+  const attach = async (source: AttachSource) => {
+    setSheetOpen(false);
     try {
-      const file = await pick();
-      if (!file) return;
+      const files = await pickFrom(source);
+      if (!files.length) return;
+      const accepted = files.filter(isAcceptedFile).slice(0, remaining);
       setUploading(true);
-      setError(null);
-      const uploaded = await chat.upload(file);
-      setPending((list) => [...list, uploaded]);
+      setError(accepted.length === files.length ? null : t('chat.attachmentFailed'));
+      for (const file of accepted) {
+        const uploaded = await chat.upload(file);
+        setPending((list) => [...list, uploaded]);
+      }
     } catch {
       setError(t('chat.attachmentFailed'));
     } finally {
@@ -217,22 +307,16 @@ export function ChatThread() {
           )}
         />
       )}
-      {pending.length ? (
-        <Row style={styles.pendingRow}>
-          {pending.map((a) => (
-            <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={t('screenshot.remove')} onPress={() => setPending((list) => list.filter((x) => x.id !== a.id))}>
-              <Txt variant="caption" color={theme.brand}>
-                {(a.fileName ?? 'file') + ' ×'}
-              </Txt>
-            </Pressable>
-          ))}
-        </Row>
-      ) : null}
+      {pending.length ? <PendingAttachments items={pending} onRemove={(id) => setPending((list) => list.filter((x) => x.id !== id))} /> : null}
       {error ? <Txt color={theme.danger}>{error}</Txt> : null}
       {enabled ? (
         <Row style={[styles.composer, { borderRadius: theme.radius(22), borderColor: theme.border, backgroundColor: theme.surface }]}>
-          {client.config.pickAttachment ? (
-            uploading ? <ActivityIndicator color={theme.brand} /> : <IconButton glyph="+" label={t('chat.attach')} onPress={() => void attach()} color={theme.brand} />
+          {sources.length ? (
+            uploading ? (
+              <ActivityIndicator color={theme.brand} style={styles.attach} />
+            ) : (
+              <IconButton glyph="+" label={t('chat.attach')} onPress={() => remaining > 0 && setSheetOpen(true)} color={remaining > 0 ? theme.brand : theme.textMuted} />
+            )
           ) : null}
           <TextInput
             value={text}
@@ -251,6 +335,7 @@ export function ChatThread() {
           <IconButton glyph={dir.rtl ? '◀' : '▶'} label={t('action.send')} onPress={() => void send()} color={theme.brand} />
         </Row>
       ) : null}
+      {sheetOpen ? <AttachSheet sources={sources} onChoose={(source) => void attach(source)} onClose={() => setSheetOpen(false)} /> : null}
     </View>
   );
 }
@@ -269,7 +354,14 @@ const styles = StyleSheet.create({
   action: { alignSelf: 'stretch' },
   image: { width: 200, height: undefined, aspectRatio: 1 },
   underline: { textDecorationLine: 'underline' },
-  pendingRow: { flexWrap: 'wrap' },
+  pendingRow: { flexWrap: 'wrap', gap: 8, paddingTop: 6 },
+  thumb: { width: 56, height: 56 },
+  fileThumb: { alignItems: 'center', justifyContent: 'center', padding: 4 },
+  remove: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  attach: { width: 36, height: 40 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  cancel: { justifyContent: 'center' },
   composer: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4, alignItems: 'flex-end' },
   input: { flex: 1, minHeight: 40, maxHeight: 120, fontSize: 15, paddingVertical: 8 },
 });

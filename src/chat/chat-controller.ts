@@ -150,7 +150,7 @@ export class ChatController extends Observable {
       id: res.id,
       kind: file.type === 'application/pdf' ? 'file' : 'image',
       mimeType: file.type,
-      size: 0,
+      size: file.size ?? 0,
       fileName: file.name || null,
       width: res.width ?? null,
       height: res.height ?? null,
