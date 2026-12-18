@@ -3,8 +3,7 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@feeddesk/react-native": ["../src/index.ts"],
-      "@feeddesk/react-native/revenuecat": ["../src/revenuecat/index.ts"]
+      "@feeddesk/react-native": ["../src/index.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"]

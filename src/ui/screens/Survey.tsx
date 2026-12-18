@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useObservable, useUi } from '../context';
-import { OfferCard } from '../OfferCard';
 import { Button, Field, Message, Row, Txt } from '../primitives';
 
 export function SurveyScreen() {
@@ -46,12 +45,6 @@ export function SurveyScreen() {
           ) : null}
           {step.error ? <Txt color={theme.danger}>{t('error.generic')}</Txt> : null}
           <Button label={t('action.send')} disabled={!step.reason} loading={step.submitting} onPress={() => void controller.submit()} />
-        </View>
-      );
-    case 'offer':
-      return (
-        <View style={styles.root}>
-          <OfferCard offer={step.offer} trackShown={false} onTap={() => controller.tapOffer()} onDismiss={() => controller.dismissOffer()} />
         </View>
       );
     case 'technical':

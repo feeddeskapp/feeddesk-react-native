@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { chatActions } from '../../chat/actions';
 import { startsConversation, type ThreadMessage } from '../../chat/message-store';
-import { offerFromPayload } from '../../retention/offer-service';
 import { isAcceptedFile, MAX_ATTACHMENTS } from '../../attachments/media-picker';
 import type { ChatAttachment, PickedFile } from '../../types';
 import { useObservable, useUi } from '../context';
 import { formatDate } from '../dates';
-import { OfferCard } from '../OfferCard';
 import { Button, IconButton, Loading, Row, Txt } from '../primitives';
 
 function StatusLine() {
@@ -47,8 +45,6 @@ function Attachments({ items, mine }: { items: ChatAttachment[]; mine: boolean }
 
 function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRead: boolean; onRetry(): void }) {
   const { client, t, theme, dir } = useUi();
-  const offer = message.kind === 'offer' ? offerFromPayload(message.payload, message.offerId) : null;
-  if (offer) return <OfferCard offer={offer} />;
   if (message.sender === 'system' || message.kind === 'system') {
     const p = message.payload ?? {};
     const text =

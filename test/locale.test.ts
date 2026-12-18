@@ -52,7 +52,7 @@ describe('translator fallback', () => {
     for (const code of AVAILABLE_LOCALES) {
       const t = new Translator(code).t;
       expect(t('survey.reason.too_expensive')).not.toBe('survey.reason.too_expensive');
-      expect(t('offer.cta')).not.toBe('offer.cta');
+      expect(t('survey.thanks.title')).not.toBe('survey.thanks.title');
     }
     expect(new Translator('tr').t('board.votes', { count: 3 })).toBe('3 oy');
     expect(new Translator('ar').rtl).toBe(true);

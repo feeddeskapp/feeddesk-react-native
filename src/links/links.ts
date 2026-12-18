@@ -1,6 +1,6 @@
 import type { TabId } from '../types';
 
-export type LinkType = 'chat' | 'roadmap' | 'feedback' | 'changelog' | 'board' | 'survey' | 'offer';
+export type LinkType = 'chat' | 'roadmap' | 'feedback' | 'changelog' | 'board' | 'survey';
 
 export interface FeedDeskLink {
   type: LinkType;
@@ -8,7 +8,7 @@ export interface FeedDeskLink {
   messageId: string | null;
 }
 
-const TYPES: readonly LinkType[] = ['chat', 'roadmap', 'feedback', 'changelog', 'board', 'survey', 'offer'];
+const TYPES: readonly LinkType[] = ['chat', 'roadmap', 'feedback', 'changelog', 'board', 'survey'];
 const NESTED_KEYS = ['data', 'userInfo', 'custom', 'notification', 'request', 'content'];
 
 function asType(value: unknown): LinkType | null {
@@ -62,10 +62,6 @@ function findPayload(data: unknown, depth = 0): Record<string, unknown> | null {
     if (nested) return nested;
   }
   return null;
-}
-
-export function notificationPayload(data: unknown): Record<string, unknown> | null {
-  return findPayload(data);
 }
 
 export function parseNotification(data: unknown): FeedDeskLink | null {

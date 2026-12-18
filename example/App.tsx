@@ -32,7 +32,6 @@ FeedDesk.init({
   deviceInfo: expoDeviceInfo(Device, Application),
   captureConsole: true,
   mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker),
-  onOfferTapped: (offeringId) => Alert.alert('Offer tapped', `Present the RevenueCat paywall for offering "${offeringId}".`),
 });
 
 const TABS: Array<{ label: string; tab?: TabId }> = [

@@ -1,25 +1,20 @@
-import { OfferService } from '../src/retention/offer-service';
-import type { OfferPresenter } from '../src/retention/offer-presenter';
 import type { RetentionApi } from '../src/retention/retention-api';
 import { SurveyController } from '../src/retention/survey-controller';
 import { initialStep, nextStepFor, reduceSurvey, sanitizeReasons, type SurveyOutcome } from '../src/retention/survey-flow';
-import type { CancelReason, Offer, OfferEventType, SurveyAnswerResult } from '../src/types';
-
-const offer: Offer = { offerId: 'o1', offeringId: 'winback', title: 'Stay', message: 'Special', impressionId: 'imp1', purchaseMode: 'paywall', packageId: null };
+import type { CancelReason, SurveyAnswerResult } from '../src/types';
 
 describe('survey reducer', () => {
   it('branches on next', () => {
-    expect(nextStepFor({ next: 'offer', offer })).toEqual({ name: 'offer', offer });
-    expect(nextStepFor({ next: 'offer', offer: null })).toEqual({ name: 'thanks' });
-    expect(nextStepFor({ next: 'bug_report', offer: null })).toEqual({ name: 'technical' });
-    expect(nextStepFor({ next: 'feature_request', offer: null }).name).toBe('feature');
-    expect(nextStepFor({ next: 'thanks', offer: null })).toEqual({ name: 'thanks' });
+    expect(nextStepFor({ next: 'bug_report' })).toEqual({ name: 'technical' });
+    expect(nextStepFor({ next: 'feature_request' }).name).toBe('feature');
+    expect(nextStepFor({ next: 'thanks' })).toEqual({ name: 'thanks' });
+    expect(nextStepFor({ next: 'offer' } as unknown as SurveyAnswerResult)).toEqual({ name: 'thanks' });
   });
 
   it('requires a reason before submit and ignores answers while idle', () => {
     let s = initialStep();
     expect(reduceSurvey(s, { type: 'submit' })).toBe(s);
-    expect(reduceSurvey(s, { type: 'answered', result: { next: 'thanks', offer: null } })).toBe(s);
+    expect(reduceSurvey(s, { type: 'answered', result: { next: 'thanks' } })).toBe(s);
     s = reduceSurvey(s, { type: 'select', reason: 'other' });
     s = reduceSurvey(s, { type: 'text', text: 'hi' });
     s = reduceSurvey(s, { type: 'submit' });
@@ -28,7 +23,6 @@ describe('survey reducer', () => {
   });
 
   it('closes with the right outcome', () => {
-    expect(reduceSurvey({ name: 'offer', offer }, { type: 'offerTapped' })).toEqual({ name: 'closed', outcome: 'offer_tapped' });
     expect(reduceSurvey({ name: 'technical' }, { type: 'technical', choice: 'chat' })).toEqual({ name: 'closed', outcome: 'open_chat' });
     expect(reduceSurvey({ name: 'technical' }, { type: 'technical', choice: 'report' })).toEqual({ name: 'closed', outcome: 'report_bug' });
     expect(reduceSurvey({ name: 'thanks' }, { type: 'close' })).toEqual({ name: 'closed', outcome: 'done' });
@@ -42,7 +36,6 @@ describe('survey reducer', () => {
 });
 
 class FakeRetention implements RetentionApi {
-  events: Array<[string, OfferEventType]> = [];
   opened: string[] = [];
   answers: Array<{ reason: CancelReason; text?: string }> = [];
   constructor(private readonly result: SurveyAnswerResult) {}
@@ -56,42 +49,30 @@ class FakeRetention implements RetentionApi {
     this.answers.push({ reason, ...(text !== undefined ? { text } : {}) });
     return this.result;
   }
-  async offerEvent(id: string, type: OfferEventType) {
-    this.events.push([id, type]);
-  }
 }
 
 describe('survey controller', () => {
-  it('runs survey -> offer -> paywall and reports events once', async () => {
-    const api = new FakeRetention({ next: 'offer', offer, feedbackId: 'f1' });
-    const tapped: string[] = [];
-    const presenter: OfferPresenter = { present: async () => 'purchased' };
-    const offers = new OfferService(api, () => ({ onOfferTapped: (id) => void tapped.push(id), presenter }));
+  it('opens a survey once and routes a technical issue to chat', async () => {
+    const api = new FakeRetention({ next: 'bug_report', feedbackId: 'f1' });
     const outcomes: SurveyOutcome[] = [];
-    const c = new SurveyController(api, offers, { submitFeature: async () => undefined, onOutcome: (o) => outcomes.push(o) });
+    const c = new SurveyController(api, { submitFeature: async () => undefined, onOutcome: (o) => outcomes.push(o) });
     expect(c.begin({ id: 's1', reasons: ['too_expensive', 'not_using', 'missing_feature', 'technical_issue', 'other'] })).toBe(true);
     expect(c.begin({ id: 's1', reasons: [] })).toBe(true);
     expect(api.opened).toEqual(['s1']);
-    c.select('too_expensive');
+    c.select('technical_issue');
     await c.submit();
-    expect(c.step.name).toBe('offer');
-    expect(api.answers).toEqual([{ reason: 'too_expensive' }]);
-    await c.tapOffer();
-    expect(tapped).toEqual(['winback']);
-    expect(api.events).toEqual([
-      ['imp1', 'shown'],
-      ['imp1', 'tapped'],
-      ['imp1', 'purchased'],
-    ]);
-    expect(outcomes).toEqual(['offer_tapped']);
+    expect(c.step.name).toBe('technical');
+    expect(api.answers).toEqual([{ reason: 'technical_issue' }]);
+    c.technical('chat');
+    expect(outcomes).toEqual(['open_chat']);
     expect(c.begin({ id: 's1', reasons: [] })).toBe(false);
   });
 
   it('sends free text only for "other" and handles feature requests', async () => {
-    const api = new FakeRetention({ next: 'feature_request', offer: null });
+    const api = new FakeRetention({ next: 'feature_request' });
     const features: string[] = [];
     const outcomes: SurveyOutcome[] = [];
-    const c = new SurveyController(api, new OfferService(api, () => ({})), {
+    const c = new SurveyController(api, {
       submitFeature: async (m) => void features.push(m),
       onOutcome: (o) => outcomes.push(o),
     });
@@ -109,14 +90,11 @@ describe('survey controller', () => {
     expect(outcomes).toEqual(['done']);
   });
 
-  it('reports dismissal when the offer card is closed', async () => {
-    const api = new FakeRetention({ next: 'offer', offer });
-    const c = new SurveyController(api, new OfferService(api, () => ({})), { submitFeature: async () => undefined, onOutcome: () => undefined });
+  it('reports dismissal when the survey is closed before answering', () => {
+    const outcomes: SurveyOutcome[] = [];
+    const c = new SurveyController(new FakeRetention({ next: 'thanks' }), { submitFeature: async () => undefined, onOutcome: (o) => outcomes.push(o) });
     c.begin({ id: 's3', reasons: [] });
-    c.select('not_using');
-    await c.submit();
-    c.dismissOffer();
-    expect(api.events.map((e) => e[1])).toEqual(['shown', 'dismissed']);
-    expect(c.step).toEqual({ name: 'closed', outcome: 'offer_dismissed' });
+    c.close();
+    expect(outcomes).toEqual(['dismissed']);
   });
 });

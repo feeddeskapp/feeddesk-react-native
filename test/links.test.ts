@@ -7,11 +7,11 @@ describe('deep links', () => {
     expect(parseDeepLink('feeddesk://changelog')).toEqual({ type: 'changelog', id: null, messageId: null });
     expect(parseDeepLink('https://x.io/chat/1')).toBeNull();
     expect(parseDeepLink('feeddesk://unknown/1')).toBeNull();
+    expect(parseDeepLink('feeddesk://offer/1')).toBeNull();
   });
 
   it('maps links to tabs', () => {
     expect(tabForLink({ type: 'feedback', id: '1', messageId: null })).toBe('board');
-    expect(tabForLink({ type: 'offer', id: '1', messageId: null })).toBeNull();
     expect(tabForLink({ type: 'survey', id: '1', messageId: null })).toBeNull();
   });
 });

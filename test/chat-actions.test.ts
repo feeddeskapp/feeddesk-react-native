@@ -34,7 +34,7 @@ describe('chatActions', () => {
   it('only applies to team text messages with an actions array', () => {
     const actions = [{ type: 'open', target: 'roadmap' }];
     expect(chatActions(team(actions, { sender: 'end_user' }), ALL)).toEqual([]);
-    expect(chatActions(team(actions, { kind: 'offer' }), ALL)).toEqual([]);
+    expect(chatActions(team(actions, { kind: 'image' }), ALL)).toEqual([]);
     expect(chatActions(team(actions, { sender: 'system', kind: 'system' }), ALL)).toEqual([]);
     expect(chatActions({ sender: 'team', kind: 'text', payload: null }, ALL)).toEqual([]);
     expect(chatActions(team({ target: 'roadmap' }), ALL)).toEqual([]);

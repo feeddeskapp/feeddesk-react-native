@@ -175,10 +175,9 @@ export interface ChatMessage {
   id: string;
   conversationId: string;
   sender: 'end_user' | 'team' | 'system';
-  kind: 'text' | 'offer' | 'system' | string;
+  kind: 'text' | 'system' | string;
   body: string | null;
   payload: Record<string, unknown> | null;
-  offerId?: string | null;
   createdAt: string;
   readAt: string | null;
   senderName: string | null;
@@ -200,29 +199,12 @@ export interface Survey {
   sentAt?: string | null;
 }
 
-export interface Offer {
-  offerId?: string;
-  offeringId: string;
-  title: string;
-  message: string;
-  impressionId: string;
-  purchaseMode: OfferPurchaseMode;
-  packageId: string | null;
-}
-
-export type OfferPurchaseMode = 'paywall' | 'direct';
-
-export type OfferResult = 'purchased' | 'cancelled' | 'unavailable';
-
-export type SurveyNext = 'offer' | 'bug_report' | 'feature_request' | 'thanks';
+export type SurveyNext = 'bug_report' | 'feature_request' | 'thanks';
 
 export interface SurveyAnswerResult {
   next: SurveyNext;
-  offer: Offer | null;
   feedbackId?: string | null;
 }
-
-export type OfferEventType = 'shown' | 'tapped' | 'dismissed' | 'purchased';
 
 export interface PickedFile {
   uri: string;

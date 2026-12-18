@@ -1,6 +1,5 @@
 import { Observable } from '../core/observable';
 import type { CancelReason, Survey } from '../types';
-import type { OfferService } from './offer-service';
 import type { RetentionApi } from './retention-api';
 import { initialStep, reduceSurvey, sanitizeReasons, type SurveyEvent, type SurveyOutcome, type SurveyStep } from './survey-flow';
 
@@ -16,7 +15,6 @@ export class SurveyController extends Observable {
 
   constructor(
     private readonly api: RetentionApi,
-    private readonly offers: OfferService,
     private readonly host: SurveyHost,
   ) {
     super();
@@ -46,7 +44,6 @@ export class SurveyController extends Observable {
     this.step = reduceSurvey(prev, event);
     if (this.step !== prev) {
       this.changed();
-      if (this.step.name === 'offer' && prev.name !== 'offer') void this.offers.shown(this.step.offer);
       if (this.step.name === 'closed' && prev.name !== 'closed') this.host.onOutcome(this.step.outcome);
     }
     return this.step;
@@ -74,20 +71,6 @@ export class SurveyController extends Observable {
     }
   }
 
-  async tapOffer(): Promise<void> {
-    const step = this.step;
-    if (step.name !== 'offer') return;
-    this.dispatch({ type: 'offerTapped' });
-    await this.offers.tapped(step.offer);
-  }
-
-  dismissOffer(): void {
-    const step = this.step;
-    if (step.name !== 'offer') return;
-    void this.offers.dismissed(step.offer);
-    this.dispatch({ type: 'offerDismissed' });
-  }
-
   technical(choice: 'chat' | 'report'): void {
     this.dispatch({ type: 'technical', choice });
   }
@@ -106,8 +89,6 @@ export class SurveyController extends Observable {
 
   close(): void {
     if (!this.survey) return;
-    const step = this.step;
-    if (step.name === 'offer') void this.offers.dismissed(step.offer);
     this.dispatch({ type: 'close' });
   }
 

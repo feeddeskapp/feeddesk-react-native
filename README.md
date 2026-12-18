@@ -1,6 +1,6 @@
 # @feeddesk/react-native
 
-In-app feedback (bug / feature / rating), screenshots with annotation, feature board, roadmap, changelog, live chat, push deep links and subscription retention (cancellation survey + offer) for React Native and Expo.
+In-app feedback (bug / feature / rating), screenshots with annotation, feature board, roadmap, changelog, live chat, push deep links and a subscription cancellation survey for React Native and Expo.
 
 ## Install
 
@@ -18,7 +18,6 @@ npx expo install @react-native-async-storage/async-storage react-native-view-sho
 | `expo-sensors` or `react-native-shake` | shake to open | open from code only |
 | `expo-image-picker` + `expo-document-picker`, or `react-native-image-picker` + `@react-native-documents/picker` | "Choose photo" / "Choose PDF file" in the chat attach (+) sheet | screenshot and `pickAttachment` only |
 | `react-native-device-info` or `expo-device` + `expo-application` | device model, app version | `Platform` values + `appVersion` from config |
-| `react-native-purchases` + `react-native-purchases-ui` | paywall for retention offers | `onOfferTapped` callback |
 
 Optional modules are passed in explicitly, so bundlers never need to resolve a package you did not install.
 
@@ -55,7 +54,6 @@ FeedDesk.init({
   captureConsole: true,           // opt-in console capture (last 50)
   mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker), // chat photo + PDF
   pickAttachment: async () => ({ uri, name, type }), // optional extra source in the attach sheet
-  onOfferTapped: (offeringId) => {},
 });
 ```
 
@@ -122,48 +120,14 @@ await FeedDesk.setPushToken(token, { platform: 'ios', provider: 'apns', sandbox:
 await FeedDesk.removePushToken();
 
 FeedDesk.handleNotification(remoteMessage.data);   // APNs object or FCM data (feeddesk is a JSON string)
-FeedDesk.handleDeepLink('feeddesk://chat/<id>');   // chat | roadmap | feedback | changelog | survey | offer
+FeedDesk.handleDeepLink('feeddesk://chat/<id>');   // chat | roadmap | feedback | changelog | survey
 ```
 
 When push is off, unseen in-app messages appear as a banner on the next app open.
 
-## Retention and RevenueCat
+## Cancellation survey
 
-When the project has retention enabled, a pending cancellation survey opens on app start (or from a `feeddesk://survey/<id>` push). Depending on the answer the user sees an offer card, a bug report or chat choice, a "what was missing?" form, or a thank-you screen. Prices never come from FeedDesk; the store paywall shows them in local currency.
-
-Without RevenueCat, use the callback:
-
-```ts
-FeedDesk.init({ publishableKey, onOfferTapped: (offeringId) => openYourPaywall(offeringId) });
-```
-
-With the add-on:
-
-```ts
-import Purchases from 'react-native-purchases';
-import RevenueCatUI from 'react-native-purchases-ui';
-import { createRevenueCatPresenter } from '@feeddesk/react-native/revenuecat';
-
-FeedDesk.init({ publishableKey, revenueCat: createRevenueCatPresenter({ purchases: Purchases, revenueCatUI: RevenueCatUI }) });
-```
-
-The add-on loads the offering with `Purchases.getOfferings()`, calls `RevenueCatUI.presentPaywall({ offering })` and reports `purchased` on success. Offer cards that the team sends in chat use the same flow.
-
-Direct purchase offers (`offer.purchaseMode === 'direct'`, e.g. a discounted one-time consumable) skip the paywall: the add-on finds the package `offer.packageId` in the offering (or its first package), calls `Purchases.purchasePackage(pkg)` and the App Store / Google Play sheet opens right away. The card button shows the store price (`pkg.product.priceString`). A custom presenter can implement the optional `purchase(offer)` and `price(offer)` methods; without them direct offers fall back to `present(offeringId)`. `onOfferTapped(offeringId, offer)` also receives `purchaseMode` and `packageId`. Older servers send neither field, which means `paywall`.
-
-Every tap ends in `onOfferResult(offer, result)` with `result` one of `'purchased' | 'cancelled' | 'unavailable'`. With a presenter the paywall outcome is mapped (`purchased` → `purchased`, `cancelled` / `restored` → `cancelled`, `error` / `not_presented` / `unavailable` → `unavailable`). With only `onOfferTapped`, return one of those strings (or a promise of one) to forward it; returning `'purchased'` also reports the `purchased` event, returning nothing skips `onOfferResult`. A tap that nothing handles gives `unavailable`. Errors thrown by the listener are ignored. Use it to grant what FeedDesk bought itself, e.g. credits from a direct-purchase offer, where your own paywall callbacks never run:
-
-```ts
-FeedDesk.init({
-  publishableKey,
-  revenueCat: createRevenueCatPresenter({ purchases: Purchases, revenueCatUI: RevenueCatUI }),
-  onOfferResult: (offer, result) => {
-    if (result === 'purchased' && offer.purchaseMode === 'direct') void credits.refresh();
-  },
-});
-```
-
-`onOfferResult` is a UI hint, not a receipt: keep the RevenueCat `CustomerInfo` listener (`Purchases.addCustomerInfoUpdateListener`) or your backend RevenueCat webhook as the reliable source for granting purchases.
+When the project has retention enabled, a pending cancellation survey opens on app start (or from a `feeddesk://survey/<id>` push). Depending on the answer the user sees a bug report or chat choice, a "what was missing?" form, or a thank-you screen. Pass `revenueCatAppUserId` to `identify` so FeedDesk can match RevenueCat cancellation webhooks to the user.
 
 ## Example app
 

@@ -1,3 +1,7 @@
+## Unreleased
+
+- **Breaking:** retention offers are removed for now; the cancellation survey stays. Removed: the `@feeddesk/react-native/revenuecat` entry (`createRevenueCatPresenter`) and the optional `react-native-purchases` / `react-native-purchases-ui` peers, the `onOfferTapped`, `onOfferResult` and `revenueCat` config options, the `Offer`, `OfferPurchaseMode`, `OfferResult`, `OfferEventType`, `OfferPresenter`, `PaywallOutcome`, `OfferTapHandler` and `OfferResultHandler` types, the offer screen and offer cards in the survey and chat, the `offer` deep link, push and in-app banner type, and offer event tracking (`POST /sdk/v1/offers/:impressionId/event`). The survey answer is now `{ next: 'bug_report' | 'feature_request' | 'thanks', feedbackId }`. Older `offer` chat messages are shown as ordinary team messages with their text.
+
 ## 0.2.0
 
 - Chat attach (+) button opens one option sheet like the Swift SDK: screenshot (with `viewShot`), Choose photo, Choose PDF file and your `pickAttachment` source.

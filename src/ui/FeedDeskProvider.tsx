@@ -24,7 +24,6 @@ import { FeedbackForm } from './screens/FeedbackForm';
 import { MyFeedbackList, MyFeedbackView } from './screens/MyFeedback';
 import { HomeContent, Tabs } from './screens/Home';
 import { SurveyScreen } from './screens/Survey';
-import { OfferScreen } from './screens/Offer';
 import { clientTheme } from './theme';
 
 export interface FeedDeskProviderProps {
@@ -119,10 +118,6 @@ function Host({ client, root }: { client: FeedDeskClient; root: RefObject<Compon
 function closeOrBack(client: FeedDeskClient, close: boolean): void {
   const top = client.navigator.top;
   if (top?.name === 'survey') return client.survey.close();
-  if (top?.name === 'offer') {
-    void client.offers.dismissed(top.offer);
-    return client.navigator.close();
-  }
   if (close) client.navigator.close();
   else client.navigator.back();
 }
@@ -139,7 +134,6 @@ function titleFor(client: FeedDeskClient, route: Route, t: (k: string) => string
     case 'feedbackDetail':
       return t('myFeedback.title');
     case 'survey':
-    case 'offer':
       return '';
   }
 }
@@ -154,7 +148,7 @@ function Sheet() {
   }, [slide]);
 
   if (!route) return null;
-  const canGoBack = client.navigator.stack.length > 1 && route.name !== 'survey' && route.name !== 'offer';
+  const canGoBack = client.navigator.stack.length > 1 && route.name !== 'survey';
   const fixed = route.name === 'home' && route.tab === 'chat';
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [600, 0] });
 
@@ -209,8 +203,6 @@ function RouteView({ route }: { route: Route }) {
       return <MyFeedbackView id={route.id} />;
     case 'survey':
       return <SurveyScreen />;
-    case 'offer':
-      return <OfferScreen offer={route.offer} />;
   }
 }
 

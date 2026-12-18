@@ -14,12 +14,11 @@ import { deviceCountry, deviceLocale, deviceTimezone, mapLocale, resolveLocale }
 import { Session } from '../identity/session';
 import { RestEngagementApi, type EngagementApi, type PushPlatform, type PushProvider, type PushRegistration } from '../inbox/engagement-api';
 import { InboxState } from '../inbox/inbox-state';
-import { notificationPayload, parseDeepLink, parseNotification, tabForLink, type FeedDeskLink } from '../links/links';
-import { OfferService, offerFromPayload } from '../retention/offer-service';
+import { parseDeepLink, parseNotification, tabForLink, type FeedDeskLink } from '../links/links';
 import { RestRetentionApi, type RetentionApi } from '../retention/retention-api';
 import { SurveyController } from '../retention/survey-controller';
 import { DEFAULT_REASONS, type SurveyOutcome } from '../retention/survey-flow';
-import type { FeedbackType, LogLevel, Offer, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
+import type { FeedbackType, LogLevel, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
 import { DEFAULT_API_URL } from '../version';
 import type { FeedDeskConfig } from './config';
 import { FeedbackService } from './feedback';
@@ -65,7 +64,6 @@ export class FeedDeskClient {
   readonly myFeedback: MyFeedbackApi;
   readonly chat: ChatController;
   readonly inbox: InboxState;
-  readonly offers: OfferService;
   readonly survey: SurveyController;
   readonly navigator = new Navigator();
   readonly unread = new Value(0);
@@ -138,12 +136,7 @@ export class FeedDeskClient {
     this.engagement = new RestEngagementApi(this.api);
     this.inbox = new InboxState(this.engagement);
     this.retention = new RestRetentionApi(this.api);
-    this.offers = new OfferService(this.retention, () => ({
-      ...(this.config.onOfferTapped ? { onOfferTapped: this.config.onOfferTapped } : {}),
-      ...(this.config.onOfferResult ? { onOfferResult: this.config.onOfferResult } : {}),
-      ...(this.config.revenueCat ? { presenter: this.config.revenueCat } : {}),
-    }));
-    this.survey = new SurveyController(this.retention, this.offers, {
+    this.survey = new SurveyController(this.retention, {
       submitFeature: async (message) => {
         await this.feedback.submit({ type: 'feature', message });
       },
@@ -320,27 +313,22 @@ export class FeedDeskClient {
   handleDeepLink(url: string): boolean {
     const link = parseDeepLink(url);
     if (!link) return false;
-    return this.openLink(link, link.type === 'offer' ? offerFromPayload(this.inbox.find(url)?.payload, link.id) : null);
+    return this.openLink(link);
   }
 
   handleNotification(data: unknown): boolean {
     const link = parseNotification(data);
     if (!link) return false;
-    return this.openLink(link, link.type === 'offer' ? offerFromPayload(notificationPayload(data), link.id) : null);
+    return this.openLink(link);
   }
 
-  private openLink(link: FeedDeskLink, offer: Offer | null): boolean {
-    if (link.type === 'offer' && !offer) return false;
+  private openLink(link: FeedDeskLink): boolean {
     void this.session
       .ensure()
       .then(() => this.inbox.markLinkSeen(link))
       .catch(() => undefined);
     if (link.type === 'survey') {
       void this.openSurvey(link.id);
-      return true;
-    }
-    if (offer) {
-      void this.openOffer(offer);
       return true;
     }
     const tab = tabForLink(link);
@@ -363,12 +351,6 @@ export class FeedDeskClient {
     const survey = pending && (!id || pending.id === id) ? pending : id ? { id, reasons: DEFAULT_REASONS.slice() } : null;
     if (!survey) return;
     if (this.survey.begin(survey)) this.navigator.open([{ name: 'survey' }]);
-  }
-
-  private async openOffer(offer: Offer): Promise<void> {
-    const config = await this.loadConfig().catch(() => null);
-    if (config?.features?.retention !== true) return;
-    this.navigator.open([{ name: 'offer', offer }]);
   }
 
   private async loadConfig(): Promise<RemoteConfig | null> {

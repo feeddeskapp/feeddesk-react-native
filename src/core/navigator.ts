@@ -1,4 +1,4 @@
-import type { FeedbackType, Offer, TabId } from '../types';
+import type { FeedbackType, TabId } from '../types';
 import { Observable } from './observable';
 
 export type Route =
@@ -7,8 +7,7 @@ export type Route =
   | { name: 'boardItem'; id: string }
   | { name: 'myFeedback' }
   | { name: 'feedbackDetail'; id: string }
-  | { name: 'survey' }
-  | { name: 'offer'; offer: Offer };
+  | { name: 'survey' };
 
 export class Navigator extends Observable {
   visible = false;

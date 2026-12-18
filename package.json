@@ -33,17 +33,11 @@
       "react-native": "./src/index.ts",
       "default": "./lib/index.js"
     },
-    "./revenuecat": {
-      "types": "./lib/revenuecat/index.d.ts",
-      "react-native": "./src/revenuecat/index.ts",
-      "default": "./lib/revenuecat/index.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [
     "lib",
     "src",
-    "revenuecat",
     "!src/**/__tests__",
     "CHANGELOG.md"
   ],
@@ -69,8 +63,6 @@
     "react-native-svg": ">=14.0.0",
     "react-native-shake": ">=5.0.0",
     "expo-sensors": ">=13.0.0",
-    "react-native-purchases": ">=8.0.0",
-    "react-native-purchases-ui": ">=8.0.0",
     "expo-image-picker": ">=16.0.0",
     "expo-document-picker": ">=13.0.0",
     "react-native-image-picker": ">=7.0.0",
@@ -93,12 +85,6 @@
       "optional": true
     },
     "expo-sensors": {
-      "optional": true
-    },
-    "react-native-purchases": {
-      "optional": true
-    },
-    "react-native-purchases-ui": {
       "optional": true
     },
     "expo-image-picker": {
