@@ -5,7 +5,7 @@ import { FeedDeskClient, type PushOptions } from './core/client';
 import type { FeedDeskConfig } from './core/config';
 import type { ShowOptions } from './core/tabs';
 import { Value } from './core/observable';
-import type { FeedbackType, LogLevel, TabId, UserTraits } from './types';
+import type { FeedbackType, FeedDeskPurchaseStore, LogLevel, TabId, UserTraits } from './types';
 
 const socketFactory: SocketFactory = (url, options) => io(url, options) as unknown as SocketLike;
 
@@ -108,6 +108,17 @@ class FeedDeskFacade {
     if (client) return client.setMarketingOptIn(optIn);
     this.queue.push((c) => void c.setMarketingOptIn(optIn));
     return Promise.resolve(false);
+  }
+
+  linkPurchase(store: FeedDeskPurchaseStore, id: string): Promise<void> {
+    const client = this.current.value;
+    if (client) return client.linkPurchase(store, id);
+    this.queue.push((c) => void c.linkPurchase(store, id));
+    return Promise.resolve();
+  }
+
+  get purchaseAccountToken(): string | null {
+    return this.current.value?.purchaseAccountToken ?? null;
   }
 
   get unreadCount(): number {

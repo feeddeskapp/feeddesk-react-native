@@ -16,9 +16,10 @@ import { RestEngagementApi, type EngagementApi, type PushPlatform, type PushProv
 import { InboxState } from '../inbox/inbox-state';
 import { parseDeepLink, parseNotification, tabForLink, type FeedDeskLink } from '../links/links';
 import { RestRetentionApi, type RetentionApi } from '../retention/retention-api';
+import { RestSubscriberLinkApi, type SubscriberLinkApi } from '../retention/subscriber-link-api';
 import { SurveyController } from '../retention/survey-controller';
 import { DEFAULT_REASONS, type SurveyOutcome } from '../retention/survey-flow';
-import type { FeedbackType, LogLevel, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
+import type { FeedbackType, FeedDeskPurchaseStore, LogLevel, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
 import { DEFAULT_API_URL } from '../version';
 import type { FeedDeskConfig } from './config';
 import { FeedbackService } from './feedback';
@@ -72,6 +73,7 @@ export class FeedDeskClient {
   readonly languageTag: string;
   private readonly engagement: EngagementApi;
   private readonly retention: RetentionApi;
+  private readonly subscriberLinks: SubscriberLinkApi;
   private readonly device: LayeredDeviceInfo;
   private readonly context: ContextBuilder;
   private push: PushRegistration | null = null;
@@ -136,6 +138,7 @@ export class FeedDeskClient {
     this.engagement = new RestEngagementApi(this.api);
     this.inbox = new InboxState(this.engagement);
     this.retention = new RestRetentionApi(this.api);
+    this.subscriberLinks = new RestSubscriberLinkApi(this.api);
     this.survey = new SurveyController(this.retention, {
       submitFeature: async (message) => {
         await this.feedback.submit({ type: 'feature', message });
@@ -434,6 +437,23 @@ export class FeedDeskClient {
       await this.engagement.registerPush(registration, this.languageTag, deviceTimezone());
     } catch (e) {
       this.env.warn?.(`[FeedDesk] push token registration failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  get purchaseAccountToken(): string | null {
+    return this.session.endUserId.value;
+  }
+
+  async linkPurchase(store: FeedDeskPurchaseStore, id: string): Promise<void> {
+    const key = typeof id === 'string' ? id.trim() : '';
+    if (!key || key.length > 512) {
+      this.env.warn?.('[FeedDesk] linkPurchase: id must be 1-512 characters');
+      return;
+    }
+    try {
+      await this.subscriberLinks.link(store, key);
+    } catch (e) {
+      this.env.warn?.(`[FeedDesk] purchase link failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

@@ -33,7 +33,7 @@ interface StoredIdentity {
   marketingOptIn?: boolean;
 }
 
-const RESERVED = ['email', 'name', 'revenueCatAppUserId'];
+const RESERVED = ['email', 'name', 'revenueCatAppUserId', 'adaptyProfileId'];
 
 export function cleanTraits(traits: UserTraits): Record<string, unknown> | undefined {
   const out: Record<string, unknown> = {};
@@ -151,6 +151,7 @@ export class Session implements AuthProvider {
     if (typeof t.email === 'string' && t.email) body.email = t.email;
     if (typeof t.name === 'string' && t.name) body.name = t.name;
     if (typeof t.revenueCatAppUserId === 'string' && t.revenueCatAppUserId) body.revenueCatAppUserId = t.revenueCatAppUserId;
+    if (typeof t.adaptyProfileId === 'string' && t.adaptyProfileId) body.adaptyProfileId = t.adaptyProfileId;
     const traits = cleanTraits(t);
     if (traits) body.traits = traits;
     const appVersion = await this.env.appVersion().catch(() => undefined);

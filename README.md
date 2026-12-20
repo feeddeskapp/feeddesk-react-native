@@ -64,7 +64,7 @@ Bare React Native: `mediaPicker: reactNativeMediaPicker(require('react-native-im
 ## API
 
 ```ts
-FeedDesk.identify('user-42', { email, name, revenueCatAppUserId, plan: 'pro' });
+FeedDesk.identify('user-42', { email, name, revenueCatAppUserId, adaptyProfileId, plan: 'pro' });
 FeedDesk.reset();
 FeedDesk.log('message', 'warn');
 FeedDesk.track('checkout_started', { items: 2 });
@@ -128,6 +128,21 @@ When push is off, unseen in-app messages appear as a banner on the next app open
 ## Cancellation survey
 
 When the project has retention enabled, a pending cancellation survey opens on app start (or from a `feeddesk://survey/<id>` push). Depending on the answer the user sees a bug report or chat choice, a "what was missing?" form, or a thank-you screen. Pass `revenueCatAppUserId` to `identify` so FeedDesk can match RevenueCat cancellation webhooks to the user.
+
+### Subscription recovery without RevenueCat
+
+- **Adapty**: pass the Adapty profile id to `identify`, e.g. `FeedDesk.identify('user-42', { adaptyProfileId: profile.profileId })`.
+- **App Store / Google Play server notifications**: the stores do not say which user bought, so link the purchase to the FeedDesk user in one of two ways:
+  - Pass `FeedDesk.purchaseAccountToken` (the FeedDesk end user id, a UUID; `null` until the first identify finishes) as `appAccountToken` on iOS and `obfuscatedAccountIdAndroid` on Android when you start the purchase (react-native-iap and expo-iap accept both options).
+  - Or call `linkPurchase` after a purchase or restore with the App Store original transaction id or the Google Play purchase token:
+
+```ts
+await FeedDesk.linkPurchase('app_store', originalTransactionId);
+await FeedDesk.linkPurchase('play_store', purchaseToken);
+await FeedDesk.linkPurchase('adapty', adaptyProfileId);
+```
+
+`linkPurchase` waits for the session and never throws; failures are logged as warnings.
 
 ## Example app
 

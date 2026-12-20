@@ -38,8 +38,11 @@ export interface UserTraits {
   email?: string;
   name?: string;
   revenueCatAppUserId?: string;
+  adaptyProfileId?: string;
   [key: string]: unknown;
 }
+
+export type FeedDeskPurchaseStore = 'app_store' | 'play_store' | 'adapty';
 
 export interface ConsoleEntry {
   level: LogLevel;
