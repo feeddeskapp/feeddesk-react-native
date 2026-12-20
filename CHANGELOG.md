@@ -1,5 +1,6 @@
-## Unreleased
+## 0.3.0
 
+- AI chat assistant: the SDK declares the `ai-sender` feature (`X-FeedDesk-Features` header and socket `auth.features`), so assistant replies arrive with `sender: 'ai'`. They are shown as incoming messages with the persona name and an always-visible "AI" badge, the typing indicator shows the assistant, and a "Talk to a human" button calls `POST /sdk/v1/chat/handoff` until the conversation is handed off. `ChatStatus.ai` (`{ enabled, personaName }`) is parsed and a short notice is shown under the chat status when the assistant is on. `SocketOptions.auth` now passes `{ key, token, features }`.
 - **Breaking:** retention offers are removed for now; the cancellation survey stays. Removed: the `@feeddesk/react-native/revenuecat` entry (`createRevenueCatPresenter`) and the optional `react-native-purchases` / `react-native-purchases-ui` peers, the `onOfferTapped`, `onOfferResult` and `revenueCat` config options, the `Offer`, `OfferPurchaseMode`, `OfferResult`, `OfferEventType`, `OfferPresenter`, `PaywallOutcome`, `OfferTapHandler` and `OfferResultHandler` types, the offer screen and offer cards in the survey and chat, the `offer` deep link, push and in-app banner type, and offer event tracking (`POST /sdk/v1/offers/:impressionId/event`). The survey answer is now `{ next: 'bug_report' | 'feature_request' | 'thanks', feedbackId }`. Older `offer` chat messages are shown as ordinary team messages with their text.
 
 ## 0.2.0

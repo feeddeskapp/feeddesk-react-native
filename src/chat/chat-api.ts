@@ -1,5 +1,5 @@
 import { query, type ApiClient } from '../api/client';
-import type { ChatMessage, ChatStatus, FeedbackContext, MessagePage, UploadedAttachment, PickedFile } from '../types';
+import type { ChatHandoffResult, ChatMessage, ChatStatus, FeedbackContext, MessagePage, UploadedAttachment, PickedFile } from '../types';
 import { AttachmentUploader } from '../core/uploads';
 
 export interface SendMessageBody {
@@ -13,6 +13,7 @@ export interface ChatApi {
   messages(before: string | null, limit: number): Promise<MessagePage>;
   send(body: SendMessageBody): Promise<ChatMessage>;
   read(): Promise<void>;
+  handoff(): Promise<ChatHandoffResult>;
   upload(file: PickedFile): Promise<UploadedAttachment>;
 }
 
@@ -37,6 +38,10 @@ export class RestChatApi implements ChatApi {
 
   async read(): Promise<void> {
     await this.api.request('POST', '/sdk/v1/chat/read');
+  }
+
+  handoff(): Promise<ChatHandoffResult> {
+    return this.api.request<ChatHandoffResult>('POST', '/sdk/v1/chat/handoff');
   }
 
   upload(file: PickedFile): Promise<UploadedAttachment> {

@@ -1,4 +1,5 @@
 import type { AuthProvider as ChatAuth } from '../api/client';
+import { SDK_FEATURES } from '../version';
 
 export interface SocketLike {
   readonly connected: boolean;
@@ -10,7 +11,7 @@ export interface SocketLike {
 }
 
 export interface SocketOptions {
-  auth: (cb: (data: Record<string, string>) => void) => void;
+  auth: (cb: (data: SocketAuth) => void) => void;
   transports: string[];
   reconnection: boolean;
   reconnectionDelay: number;
@@ -18,6 +19,12 @@ export interface SocketOptions {
   randomizationFactor: number;
   timeout: number;
   autoConnect: boolean;
+}
+
+export interface SocketAuth {
+  key: string;
+  token: string;
+  features: string[];
 }
 
 export type SocketFactory = (url: string, options: SocketOptions) => SocketLike;
@@ -72,8 +79,8 @@ export class RealtimeConnection {
       auth: (cb) => {
         this.auth
           .token()
-          .then((token) => cb({ key: this.key, token }))
-          .catch(() => cb({ key: this.key, token: '' }));
+          .then((token) => cb({ key: this.key, token, features: [...SDK_FEATURES] }))
+          .catch(() => cb({ key: this.key, token: '', features: [...SDK_FEATURES] }));
       },
       transports: ['websocket'],
       reconnection: true,

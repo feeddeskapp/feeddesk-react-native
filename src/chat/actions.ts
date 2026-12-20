@@ -23,7 +23,7 @@ function isTarget(value: unknown): value is ChatActionTarget {
 }
 
 export function chatActions(message: { sender: string; kind: string; payload: Record<string, unknown> | null }, visible: readonly TabId[]): ChatAction[] {
-  if (message.sender !== 'team' || message.kind !== 'text') return [];
+  if ((message.sender !== 'team' && message.sender !== 'ai') || message.kind !== 'text') return [];
   const raw = message.payload?.actions;
   if (!Array.isArray(raw)) return [];
   const seen = new Set<ChatActionTarget>();

@@ -1015,7 +1015,12 @@ export const CATALOG: Readonly<Record<string, Readonly<Record<string, string>>>>
     "myFeedback.title": "My feedback",
     "myFeedback.empty": "You haven't sent any feedback yet.",
     "myFeedback.replies": "{count} replies",
-    "chat.reopened": "Chat reopened."
+    "chat.reopened": "Chat reopened.",
+    "chat.ai.badge": "AI",
+    "chat.ai.assistant": "AI assistant",
+    "chat.ai.talkToHuman": "Talk to a person",
+    "chat.ai.handedOff": "We've passed you to the team. A team member will reply as soon as possible.",
+    "chat.ai.notice": "Replies may be given by an AI assistant."
   },
   "es": {
     "launcher.label": "Comentarios",
@@ -3811,7 +3816,12 @@ export const CATALOG: Readonly<Record<string, Readonly<Record<string, string>>>>
     "myFeedback.title": "Geri bildirimlerim",
     "myFeedback.empty": "Henüz geri bildirim göndermediniz.",
     "myFeedback.replies": "{count} yanıt",
-    "chat.reopened": "Sohbet yeniden açıldı."
+    "chat.reopened": "Sohbet yeniden açıldı.",
+    "chat.ai.badge": "AI",
+    "chat.ai.assistant": "AI asistanı",
+    "chat.ai.talkToHuman": "Bir insanla görüş",
+    "chat.ai.handedOff": "Sizi ekibe aktardık. En kısa sürede bir ekip üyesi yanıt verecek.",
+    "chat.ai.notice": "Yanıtlar bir AI asistanı tarafından verilebilir."
   },
   "uk": {
     "launcher.label": "Зворотний зв'язок",

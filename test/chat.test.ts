@@ -2,7 +2,8 @@ import type { AuthProvider } from '../src/api/client';
 import type { ChatApi } from '../src/chat/chat-api';
 import { ChatController } from '../src/chat/chat-controller';
 import { MessageStore, startsConversation } from '../src/chat/message-store';
-import type { ChatMessage } from '../src/types';
+import type { SocketAuth } from '../src/chat/realtime';
+import type { ChatMessage, ChatStatus } from '../src/types';
 
 const msg = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -75,8 +76,8 @@ class FakeSocket {
   active = true;
   handlers = new Map<string, Handler>();
   emitted: Array<[string, unknown]> = [];
-  auth: Record<string, string> = {};
-  constructor(private readonly options: { auth: (cb: (d: Record<string, string>) => void) => void }) {}
+  auth: Partial<SocketAuth> = {};
+  constructor(private readonly options: { auth: (cb: (d: SocketAuth) => void) => void }) {}
   on(event: string, handler: Handler) {
     this.handlers.set(event, handler);
   }
@@ -99,10 +100,14 @@ class FakeSocket {
 
 describe('chat controller realtime', () => {
   const auth: AuthProvider = { token: async () => 't1', refresh: async () => 't2' };
-  const api = (): ChatApi & { reads: number; sent: unknown[]; pages: Array<[string | null, number]> } => {
-    const state = { reads: 0, sent: [] as unknown[], pages: [] as Array<[string | null, number]> };
+  const api = (status: ChatStatus = { enabled: true, online: true }): ChatApi & { reads: number; handoffs: number; sent: unknown[]; pages: Array<[string | null, number]> } => {
+    const state = { reads: 0, handoffs: 0, sent: [] as unknown[], pages: [] as Array<[string | null, number]> };
     return Object.assign(state, {
-      status: async () => ({ enabled: true, online: true }),
+      status: async () => status,
+      handoff: async () => {
+        state.handoffs += 1;
+        return { ok: true, handedOff: true };
+      },
       messages: async (before: string | null, limit: number) => {
         state.pages.push([before, limit]);
         return before
@@ -136,7 +141,7 @@ describe('chat controller realtime', () => {
     expect(chat.unread()).toBe(2);
     chat.connect();
     await Promise.resolve();
-    expect(socket!.auth).toEqual({ key: 'pk_1', token: 't1' });
+    expect(socket!.auth).toEqual({ key: 'pk_1', token: 't1', features: ['ai-sender'] });
     socket!.fire('connect');
     expect(chat.connected).toBe(true);
     socket!.fire('message', { conversationId: 'c1', message: msg('m2') });
@@ -144,7 +149,7 @@ describe('chat controller realtime', () => {
     expect(chat.thread.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
     expect(chat.unread()).toBe(3);
     socket!.fire('typing', { conversationId: 'c1', name: 'Ayşe' });
-    expect(chat.typingName()).toEqual({ name: 'Ayşe' });
+    expect(chat.typingName()).toEqual({ name: 'Ayşe', ai: false });
     socket!.fire('message', { conversationId: 'c2', message: msg('m3', { conversationId: 'c2' }) });
     expect(chat.typingName()).toBeNull();
     expect(chat.thread.messages.map((m) => m.conversationId)).toEqual(['c1', 'c1', 'c2']);
@@ -245,5 +250,70 @@ describe('chat controller realtime', () => {
     expect(chat.unread()).toBe(2);
     expect(chat.unreadKnown).toBe(true);
     chat.destroy();
+  });
+
+  it('shows ai typing and offers a handoff until it happens', async () => {
+    let socket: FakeSocket | null = null;
+    const chatApi = api({ enabled: true, online: false, ai: { enabled: true, personaName: 'Asistan' } });
+    const chat = new ChatController({
+      api: chatApi,
+      auth,
+      socketUrl: 'http://api/sdk',
+      key: 'pk_1',
+      socketFactory: (_url, options) => (socket = new FakeSocket(options)),
+      context: async () => ({ sdk: { name: 'x', version: '1' } }),
+      onRead: () => undefined,
+    });
+    await chat.loadStatus(true);
+    expect(chat.aiEnabled).toBe(true);
+    expect(chat.status?.ai?.personaName).toBe('Asistan');
+    await chat.loadLatest();
+    expect(chat.canHandoff()).toBe(false);
+    chat.connect();
+    socket!.fire('connect');
+    socket!.fire('typing', { conversationId: 'c1', name: 'Asistan', from: 'ai' });
+    expect(chat.typingName()).toEqual({ name: 'Asistan', ai: true });
+    const before = chat.unread();
+    socket!.fire('message', { conversationId: 'c1', message: msg('m2', { sender: 'ai', senderName: null, payload: { persona: 'Asistan' } }) });
+    expect(chat.typingName()).toBeNull();
+    expect(chat.unread()).toBe(before + 1);
+    expect(chat.canHandoff()).toBe(true);
+    expect(await chat.handoff()).toBe(true);
+    expect(chatApi.handoffs).toBe(1);
+    expect(chat.canHandoff()).toBe(false);
+    chat.destroy();
+  });
+
+  it('hides the handoff once the handoff notice arrived', async () => {
+    const chat = new ChatController({
+      api: api({ enabled: true, online: true, ai: { enabled: true, personaName: null } }),
+      auth,
+      socketUrl: 'http://api/sdk',
+      key: 'pk_1',
+      socketFactory: null,
+      context: async () => ({ sdk: { name: 'x', version: '1' } }),
+      onRead: () => undefined,
+    });
+    await chat.loadStatus(true);
+    chat.receive(msg('m1', { sender: 'ai' }));
+    expect(chat.canHandoff()).toBe(true);
+    chat.receive(msg('m2', { sender: 'system', kind: 'system', body: null, payload: { event: 'ai_handoff' } }));
+    expect(chat.canHandoff()).toBe(false);
+  });
+
+  it('never offers a handoff when the assistant is off', async () => {
+    const chat = new ChatController({
+      api: api({ enabled: true, online: true }),
+      auth,
+      socketUrl: 'http://api/sdk',
+      key: 'pk_1',
+      socketFactory: null,
+      context: async () => ({ sdk: { name: 'x', version: '1' } }),
+      onRead: () => undefined,
+    });
+    await chat.loadStatus(true);
+    chat.receive(msg('m1', { sender: 'ai' }));
+    expect(chat.aiEnabled).toBe(false);
+    expect(chat.canHandoff()).toBe(false);
   });
 });

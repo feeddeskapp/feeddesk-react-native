@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { chatActions } from '../../chat/actions';
+import { aiPersona, AI_HANDOFF_EVENT, isAiMessage } from '../../chat/ai';
 import { startsConversation, type ThreadMessage } from '../../chat/message-store';
 import { isAcceptedFile, MAX_ATTACHMENTS } from '../../attachments/media-picker';
 import type { ChatAttachment, PickedFile } from '../../types';
@@ -13,11 +14,48 @@ function StatusLine() {
   const online = client.chat.status?.online;
   if (online === undefined) return null;
   return (
-    <Row>
-      <View style={[styles.dot, { backgroundColor: online ? theme.success : theme.textMuted }]} />
-      <Txt variant="caption" muted style={styles.flex}>
-        {t(online ? 'chat.subtitle.online' : 'chat.subtitle.offline')}
+    <View style={styles.status}>
+      <Row>
+        <View style={[styles.dot, { backgroundColor: online ? theme.success : theme.textMuted }]} />
+        <Txt variant="caption" muted style={styles.flex}>
+          {t(online ? 'chat.subtitle.online' : 'chat.subtitle.offline')}
+        </Txt>
+      </Row>
+      {client.chat.aiEnabled ? (
+        <Txt variant="caption" muted>
+          {t('chat.ai.notice')}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}
+
+function AiBadge() {
+  const { t, theme } = useUi();
+  return (
+    <View style={[styles.badge, { borderColor: theme.brand, borderRadius: theme.radius(6) }]}>
+      <Txt variant="caption" color={theme.brand} style={styles.badgeText}>
+        {t('chat.ai.badge')}
       </Txt>
+    </View>
+  );
+}
+
+function SenderName({ message }: { message: ThreadMessage }) {
+  const { t } = useUi();
+  if (!isAiMessage(message)) {
+    return (
+      <Txt variant="caption" muted>
+        {message.senderName ?? t('chat.team')}
+      </Txt>
+    );
+  }
+  return (
+    <Row style={styles.sender}>
+      <Txt variant="caption" muted>
+        {aiPersona(message) ?? t('chat.ai.assistant')}
+      </Txt>
+      <AiBadge />
     </Row>
   );
 }
@@ -54,7 +92,10 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
           ? t('chat.closed')
           : p.event === 'reopened'
             ? t('chat.reopened')
-            : (message.body ?? '');
+            : p.event === AI_HANDOFF_EVENT
+              ? message.body || t('chat.ai.handedOff')
+              : (message.body ?? '');
+    if (!text) return null;
     return (
       <Txt variant="caption" muted center>
         {text}
@@ -67,11 +108,7 @@ function Bubble({ message, showRead, onRetry }: { message: ThreadMessage; showRe
   const hasContent = Boolean(message.body) || message.attachments.length > 0;
   return (
     <View style={{ alignItems: align, gap: 2 }}>
-      {!mine ? (
-        <Txt variant="caption" muted>
-          {message.senderName ?? t('chat.team')}
-        </Txt>
-      ) : null}
+      {!mine ? <SenderName message={message} /> : null}
       {hasContent || !actions.length ? (
         <View style={[styles.bubble, { borderRadius: theme.radius(16), backgroundColor: mine ? theme.bubbleMine : theme.bubbleTheirs, opacity: message.local === 'sending' ? 0.7 : 1 }]}>
           {message.body ? <Txt color={mine ? theme.onBubbleMine : theme.text}>{message.body}</Txt> : null}
@@ -186,6 +223,7 @@ export function ChatThread() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
 
   useEffect(() => {
     chat.connect();
@@ -206,6 +244,8 @@ export function ChatThread() {
   }, [messages, chat.version()]);
   const data = useMemo(() => messages.map((message, index) => ({ message, divider: startsConversation(messages, index) })).reverse(), [messages, chat.version()]);
   const typing = chat.typingName();
+  const typingName = typing ? (typing.name ?? (typing.ai ? (chat.status?.ai?.personaName ?? t('chat.ai.assistant')) : null)) : null;
+  const showHandoff = chat.canHandoff();
   const enabled = chat.status?.enabled !== false;
 
   const media = client.config.mediaPicker;
@@ -264,6 +304,19 @@ export function ChatThread() {
     }
   };
 
+  const handoff = async () => {
+    if (handingOff) return;
+    setError(null);
+    setHandingOff(true);
+    try {
+      await chat.handoff();
+    } catch {
+      setError(t('error.generic'));
+    } finally {
+      setHandingOff(false);
+    }
+  };
+
   const loadOlder = async () => {
     if (loadingOlder || !store.hasMore) return;
     setLoadingOlder(true);
@@ -291,7 +344,7 @@ export function ChatThread() {
           ListHeaderComponent={
             typing ? (
               <Txt variant="caption" muted>
-                {typing.name ? t('chat.typing', { name: typing.name }) : t('chat.typingTeam')}
+                {typingName ? t('chat.typing', { name: typingName }) : t('chat.typingTeam')}
               </Txt>
             ) : undefined
           }
@@ -303,6 +356,9 @@ export function ChatThread() {
           )}
         />
       )}
+      {showHandoff ? (
+        <Button kind="secondary" label={t('chat.ai.talkToHuman')} onPress={() => void handoff()} loading={handingOff} style={styles.handoff} />
+      ) : null}
       {pending.length ? <PendingAttachments items={pending} onRemove={(id) => setPending((list) => list.filter((x) => x.id !== id))} /> : null}
       {error ? <Txt color={theme.danger}>{error}</Txt> : null}
       {enabled ? (
@@ -341,6 +397,11 @@ const styles = StyleSheet.create({
   messages: { gap: 10, paddingVertical: 8 },
   flex: { flex: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  status: { gap: 2 },
+  sender: { gap: 6, alignItems: 'center' },
+  badge: { borderWidth: 1, paddingHorizontal: 4 },
+  badgeText: { fontSize: 10, fontWeight: '700' },
+  handoff: { alignSelf: 'center' },
   item: { gap: 10 },
   divider: { gap: 8, alignItems: 'center', paddingVertical: 4 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },

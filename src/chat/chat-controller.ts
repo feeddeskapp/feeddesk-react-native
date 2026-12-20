@@ -1,6 +1,7 @@
 import type { AuthProvider } from '../api/client';
 import { Observable } from '../core/observable';
 import type { ChatAttachment, ChatMessage, ChatStatus, FeedbackContext, PickedFile } from '../types';
+import { needsHandoff } from './ai';
 import type { ChatApi } from './chat-api';
 import { MessageStore, type ThreadMessage } from './message-store';
 import { RealtimeConnection, type SocketFactory } from './realtime';
@@ -29,7 +30,8 @@ export class ChatController extends Observable {
   connected = false;
   unreadCount = 0;
   unreadKnown = false;
-  private typingEntry: { name: string | null; until: number } | null = null;
+  private typingEntry: { name: string | null; ai: boolean; until: number } | null = null;
+  private readonly handedOff = new Set<string>();
   private realtime: RealtimeConnection | null = null;
   private active = false;
   private foreground = true;
@@ -92,9 +94,30 @@ export class ChatController extends Observable {
     return this.unreadCount;
   }
 
-  typingName(): { name: string | null } | null {
+  typingName(): { name: string | null; ai: boolean } | null {
     const entry = this.typingEntry;
-    return entry && entry.until > this.now() ? { name: entry.name } : null;
+    return entry && entry.until > this.now() ? { name: entry.name, ai: entry.ai } : null;
+  }
+
+  get aiEnabled(): boolean {
+    return this.status?.ai?.enabled === true;
+  }
+
+  canHandoff(): boolean {
+    if (!this.aiEnabled) return false;
+    const conversationId = this.thread.currentConversationId();
+    if (!conversationId || this.handedOff.has(conversationId)) return false;
+    return needsHandoff(this.thread.messages, conversationId);
+  }
+
+  async handoff(): Promise<boolean> {
+    const conversationId = this.thread.currentConversationId();
+    const result = await this.host.api.handoff();
+    if (conversationId && result.ok !== false) {
+      this.handedOff.add(conversationId);
+      this.changed();
+    }
+    return result.handedOff;
   }
 
   async loadStatus(force = false): Promise<ChatStatus | null> {
@@ -244,7 +267,7 @@ export class ChatController extends Observable {
         return;
       }
       case 'typing': {
-        this.typingEntry = { name: typeof payload.name === 'string' ? payload.name : null, until: this.now() + TYPING_TIMEOUT };
+        this.typingEntry = { name: typeof payload.name === 'string' && payload.name ? payload.name : null, ai: payload.from === 'ai', until: this.now() + TYPING_TIMEOUT };
         if (this.typingTimer) clearTimeout(this.typingTimer);
         this.typingTimer = setTimeout(() => {
           this.typingTimer = null;
@@ -280,6 +303,7 @@ export class ChatController extends Observable {
     this.unreadCount = 0;
     this.unreadKnown = false;
     this.typingEntry = null;
+    this.handedOff.clear();
     this.active = false;
     this.changed();
   }
