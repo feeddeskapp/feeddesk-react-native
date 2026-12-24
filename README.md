@@ -52,6 +52,8 @@ FeedDesk.init({
   svg: Svg,
   shake: accelerometerShake(Accelerometer),
   captureConsole: true,           // opt-in console capture (last 50)
+  captureErrors: true,            // uncaught JS errors with stack trace (default: true)
+  captureRejections: true,        // unhandled promise rejections (default: false, see Errors)
   mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker), // chat photo + PDF
   pickAttachment: async () => ({ uri, name, type }), // optional extra source in the attach sheet
 });
@@ -67,6 +69,7 @@ Bare React Native: `mediaPicker: reactNativeMediaPicker(require('react-native-im
 FeedDesk.identify('user-42', { email, name, revenueCatAppUserId, adaptyProfileId, plan: 'pro' });
 FeedDesk.reset();
 FeedDesk.log('message', 'warn');
+FeedDesk.recordError(error);                  // an error you caught, with its stack trace
 FeedDesk.track('checkout_started', { items: 2 });
 FeedDesk.setScreen('PaymentScreen');          // or call from your navigation state listener
 FeedDesk.show();                              // or 'bug' | 'feature' | 'general' | 'board' | 'roadmap' | 'changelog' | 'chat'
@@ -108,6 +111,33 @@ function SettingsScreen() {
 | `style` | | container style |
 
 PII (emails, phones, card numbers, password/token fields) is masked on the device before anything is sent.
+
+## Errors and stack traces
+
+Uncaught JavaScript errors are recorded with their stack trace and attached to the next report the user sends. Nothing is sent on its own. The handler that was there before (React Native, Sentry, Crashlytics...) is still called. Turn it off with `captureErrors: false`.
+
+**Fatal errors.** In release builds a fatal error closes the app. When `storage` is set, the SDK saves the error first (it waits 1 second at most) and attaches it to the first report sent after the restart, marked `[Previous session crash]`. It is dropped after 7 days or on `FeedDesk.reset()`.
+
+**Caught errors.** Record them yourself, for example in an error boundary:
+
+```tsx
+class ErrorBoundary extends React.Component<React.PropsWithChildren> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error) {
+    FeedDesk.recordError(error);
+  }
+  render() {
+    return this.state.failed ? <Button title="Report the problem" onPress={() => FeedDesk.show('bug')} /> : this.props.children;
+  }
+}
+```
+
+**Promise rejections.** `captureRejections: true` records unhandled rejections on Hermes. Hermes has room for one rejection tracker only, so leave it off if Sentry, Crashlytics or a similar tool already tracks them.
+
+Not covered: native crashes (Swift, Objective-C, Kotlin, Java) and ANRs. Stack traces of release bundles are minified; symbolicate them with your source map (`npx metro-symbolicate <map> < stack.txt`).
 
 ## Appearance
 

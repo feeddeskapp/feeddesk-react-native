@@ -2,6 +2,8 @@ import { ApiClient } from '../api/client';
 import { FetchTransport } from '../api/transport';
 import { RestBoardApi } from '../board/board-api';
 import { BoardState } from '../board/board-state';
+import { CrashStore } from '../capture/crash-store';
+import { defaultErrorRuntime, ErrorHooks } from '../capture/error-hooks';
 import { Telemetry } from '../capture/telemetry';
 import { RestChatApi } from '../chat/chat-api';
 import { ChatController } from '../chat/chat-controller';
@@ -19,7 +21,7 @@ import { RestRetentionApi, type RetentionApi } from '../retention/retention-api'
 import { RestSubscriberLinkApi, type SubscriberLinkApi } from '../retention/subscriber-link-api';
 import { SurveyController } from '../retention/survey-controller';
 import { DEFAULT_REASONS, type SurveyOutcome } from '../retention/survey-flow';
-import type { FeedbackType, FeedDeskPurchaseStore, LogLevel, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
+import type { ConsoleEntry, FeedbackType, FeedDeskPurchaseStore, LogLevel, RemoteConfig, TabId, ThemeMode, UserTraits } from '../types';
 import { DEFAULT_API_URL } from '../version';
 import type { FeedDeskConfig } from './config';
 import { FeedbackService } from './feedback';
@@ -76,11 +78,14 @@ export class FeedDeskClient {
   private readonly subscriberLinks: SubscriberLinkApi;
   private readonly device: LayeredDeviceInfo;
   private readonly context: ContextBuilder;
+  private readonly crashes: CrashStore;
+  private readonly errorHooks: ErrorHooks;
   private push: PushRegistration | null = null;
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
   private warmed = false;
   private lastSurveyCheck = 0;
   private destroyed = false;
+  private crashGeneration = 0;
   private warnedRestriction: TabId[] | null = null;
 
   constructor(
@@ -105,7 +110,10 @@ export class FeedDeskClient {
     };
     this.device = new LayeredDeviceInfo([new PlatformDeviceInfo(env.platform), config.deviceInfo, appInfo]);
     if (!config.storage) env.warn?.('[FeedDesk] No storage passed to init(); the anonymous id will not survive app restarts.');
-    this.session = new Session(this.api, new JsonStore(config.storage ?? new MemoryStorage()), `${apiUrl}|${config.publishableKey}`, {
+    const store = new JsonStore(config.storage ?? new MemoryStorage());
+    const scope = `${apiUrl}|${config.publishableKey}`;
+    this.crashes = new CrashStore(store, `crash:${scope}`);
+    this.session = new Session(this.api, store, scope, {
       locale: () => this.languageTag,
       timezone: deviceTimezone,
       country: deviceCountry,
@@ -122,7 +130,7 @@ export class FeedDeskClient {
       widgetLanguage: () => this.translator.value.code,
       ...(config.customContext ? { custom: config.customContext } : {}),
     });
-    this.feedback = new FeedbackService(this.api, new AttachmentUploader(this.api), this.telemetry, this.context, () => this.maskPII);
+    this.feedback = new FeedbackService(this.api, new AttachmentUploader(this.api), this.telemetry, this.context, () => this.maskPII, () => this.forgetCrash());
     this.board = new BoardState(new RestBoardApi(this.api));
     this.content = new RestContentApi(this.api);
     this.myFeedback = new RestMyFeedbackApi(this.api);
@@ -149,11 +157,38 @@ export class FeedDeskClient {
     this.inbox.subscribe(() => this.syncUnread());
     this.session.config.subscribe(() => this.reconcileRestriction());
     if (config.captureConsole) this.telemetry.captureConsole();
+    this.errorHooks = this.createErrorHooks();
+    if (config.captureErrors !== false) this.errorHooks.install({ rejections: config.captureRejections === true });
     setTimeout(() => {
+      if (config.captureErrors !== false) void this.restoreCrash();
       void this.session.load().then(() => {
         if (this.marketingOptIn.value === null && this.session.marketingOptIn !== undefined) this.marketingOptIn.value = this.session.marketingOptIn;
       });
     }, 0);
+  }
+
+  private createErrorHooks(): ErrorHooks {
+    let lastFatal: ConsoleEntry | null = null;
+    return new ErrorHooks(this.config.errorRuntime ?? defaultErrorRuntime(), {
+      record: (error, fatal) => {
+        const entry = this.telemetry.recordError(error, fatal);
+        if (fatal) lastFatal = entry;
+      },
+      persistFatal: () => (this.config.storage && lastFatal ? this.crashes.save(lastFatal) : null),
+      withoutConsoleCapture: (fn) => this.telemetry.withoutConsoleCapture(fn),
+    });
+  }
+
+  private async restoreCrash(): Promise<void> {
+    const generation = this.crashGeneration;
+    const entry = await this.crashes.load();
+    if (entry && generation === this.crashGeneration) this.telemetry.previousCrash = entry;
+  }
+
+  private forgetCrash(): void {
+    if (!this.telemetry.previousCrash) return;
+    this.telemetry.previousCrash = null;
+    void this.crashes.clear();
   }
 
   get remoteConfig(): RemoteConfig | null {
@@ -236,6 +271,8 @@ export class FeedDeskClient {
     this.navigator.close();
     await this.session.reset();
     this.telemetry.clear();
+    this.crashGeneration++;
+    await this.crashes.clear();
     this.inbox.clear();
     this.chat.clear();
     this.chat.disconnect();
@@ -249,6 +286,10 @@ export class FeedDeskClient {
 
   log(message: string, level: LogLevel = 'info'): void {
     this.telemetry.log(message, level);
+  }
+
+  recordError(error: unknown): void {
+    this.telemetry.recordError(error);
   }
 
   track(event: string, data?: Record<string, unknown>): void {
@@ -490,6 +531,7 @@ export class FeedDeskClient {
   destroy(): void {
     this.destroyed = true;
     if (this.warmTimer) clearTimeout(this.warmTimer);
+    this.errorHooks.uninstall();
     this.telemetry.releaseConsole();
     this.chat.destroy();
     this.navigator.close();

@@ -1,3 +1,11 @@
+## 0.4.0
+
+- Uncaught JavaScript errors are recorded with their stack trace and attached to the next report (`captureErrors`, on by default). The existing global error handler is still called.
+- A fatal error in a release build is saved with `storage` before the app closes and attached to the first report sent after the restart (kept for 7 days, removed by `reset()`).
+- `captureRejections` (off by default) records unhandled promise rejections on Hermes.
+- `FeedDesk.recordError(error)` records errors you caught yourself.
+- `captureConsole` now keeps the stack trace of `Error` objects passed to `console.*`.
+
 ## 0.3.0
 
 - AI chat assistant: the SDK declares the `ai-sender` feature (`X-FeedDesk-Features` header and socket `auth.features`), so assistant replies arrive with `sender: 'ai'`. They are shown as incoming messages with the persona name and an always-visible "AI" badge, the typing indicator shows the assistant, and a "Talk to a human" button calls `POST /sdk/v1/chat/handoff` until the conversation is handed off. `ChatStatus.ai` (`{ enabled, personaName }`) is parsed and a short notice is shown under the chat status when the assistant is on. `SocketOptions.auth` now passes `{ key, token, features }`.

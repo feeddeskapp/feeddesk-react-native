@@ -30,9 +30,16 @@ function describe(value: unknown, seen: WeakSet<object>, depth: number): unknown
   return out;
 }
 
+export function describeError(error: Error): string {
+  const head = `${error.name}: ${error.message}`;
+  const stack = typeof error.stack === 'string' ? error.stack.trim() : '';
+  if (!stack) return head;
+  return error.message && stack.includes(error.message) ? stack : `${head}\n${stack}`;
+}
+
 export function stringify(value: unknown): string {
   if (typeof value === 'string') return value;
-  if (value instanceof Error) return `${value.name}: ${value.message}`;
+  if (value instanceof Error) return describeError(value);
   const described = describe(value, new WeakSet(), 0);
   if (typeof described === 'string') return described;
   try {

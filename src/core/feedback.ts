@@ -60,6 +60,7 @@ export class FeedbackService {
     private readonly telemetry: Telemetry,
     private readonly context: ContextBuilder,
     private readonly maskPII: () => boolean,
+    private readonly onSubmitted: () => void = () => undefined,
   ) {}
 
   async submit(draft: FeedbackDraft): Promise<FeedbackCreated> {
@@ -68,6 +69,8 @@ export class FeedbackService {
     if (draft.screenshot) attachmentIds.push((await this.uploader.upload(draft.screenshot, 'screenshot')).id);
     const context = await this.context.build(pii);
     const body = buildFeedbackRequest(draft, attachmentIds, context, this.telemetry.snapshot(pii), pii);
-    return this.api.request<FeedbackCreated>('POST', '/sdk/v1/feedback', body);
+    const created = await this.api.request<FeedbackCreated>('POST', '/sdk/v1/feedback', body);
+    this.onSubmitted();
+    return created;
   }
 }

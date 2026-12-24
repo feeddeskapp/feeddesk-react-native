@@ -60,6 +60,10 @@ class FeedDeskFacade {
     this.run((c) => c.log(message, level));
   }
 
+  recordError(error: unknown): void {
+    this.run((c) => c.recordError(error));
+  }
+
   track(event: string, data?: Record<string, unknown>): void {
     this.run((c) => c.track(event, data));
   }

@@ -96,6 +96,13 @@ function Home() {
             console.warn('Example warning captured by FeedDesk');
           }}
         />
+        <Action label="Record handled error" onPress={() => FeedDesk.recordError(new Error('Example handled error'))} />
+        <Action
+          label="Throw uncaught error"
+          onPress={() => {
+            throw new Error('Example uncaught error');
+          }}
+        />
         <Action label="Go to Payment screen" onPress={() => FeedDesk.setScreen('PaymentScreen')} />
       </View>
       <Text style={[styles.label, { color: fg }]}>Deep link / notification</Text>

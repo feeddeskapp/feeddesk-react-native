@@ -1,17 +1,21 @@
 import type { Breadcrumb, BreadcrumbType, ConsoleEntry, FeedbackLogs, LogLevel } from '../types';
-import { formatArgs, truncate } from './format';
+import { formatArgs, stringify, truncate } from './format';
 import { maskText, maskValue } from './mask';
 import { RingBuffer } from './ring-buffer';
 
 type ConsoleLike = Record<LogLevel, (...args: unknown[]) => void>;
 
 const LEVELS: LogLevel[] = ['log', 'info', 'warn', 'error', 'debug'];
+const CAPACITY = 50;
+const CRASH_PREFIX = '[Previous session crash]';
 
 export class Telemetry {
-  readonly logs = new RingBuffer<ConsoleEntry>(50);
-  readonly breadcrumbs = new RingBuffer<Breadcrumb>(50);
+  readonly logs = new RingBuffer<ConsoleEntry>(CAPACITY);
+  readonly breadcrumbs = new RingBuffer<Breadcrumb>(CAPACITY);
   currentScreen: string | undefined;
+  previousCrash: ConsoleEntry | null = null;
   private restoreConsole: (() => void) | null = null;
+  private consolePaused = false;
 
   constructor(private readonly clock: () => Date = () => new Date()) {}
 
@@ -23,6 +27,24 @@ export class Telemetry {
     const safeLevel = LEVELS.includes(level) ? level : 'info';
     this.logs.push({ level: safeLevel, message: truncate(String(message)), timestamp: this.now() });
     this.breadcrumb('log', String(message), { level: safeLevel });
+  }
+
+  recordError(error: unknown, fatal = false): ConsoleEntry {
+    const entry: ConsoleEntry = { level: 'error', message: truncate(stringify(error)), timestamp: this.now() };
+    this.logs.push(entry);
+    const summary = error instanceof Error ? `${error.name}: ${error.message}` : entry.message;
+    this.breadcrumb('log', summary, { level: 'error', ...(fatal ? { fatal } : {}) });
+    return entry;
+  }
+
+  withoutConsoleCapture(fn: () => void): void {
+    const paused = this.consolePaused;
+    this.consolePaused = true;
+    try {
+      fn();
+    } finally {
+      this.consolePaused = paused;
+    }
   }
 
   breadcrumb(type: BreadcrumbType, message: string, data?: Record<string, unknown>): void {
@@ -48,7 +70,7 @@ export class Telemetry {
       originals.set(level, original);
       target[level] = (...args: unknown[]) => {
         try {
-          this.logs.push({ level, message: formatArgs(args), timestamp: this.now() });
+          if (!this.consolePaused) this.logs.push({ level, message: formatArgs(args), timestamp: this.now() });
         } catch {
           void 0;
         }
@@ -69,8 +91,12 @@ export class Telemetry {
 
   snapshot(pii: boolean): FeedbackLogs {
     const text = (s: string) => (pii ? maskText(s) : (maskValue(s, false) as string));
+    const crash = this.previousCrash;
+    const entries = crash
+      ? [{ ...crash, message: truncate(`${CRASH_PREFIX}\n${crash.message}`) }, ...this.logs.toArray().slice(1 - CAPACITY)]
+      : this.logs.toArray();
     return {
-      console: this.logs.toArray().map((e) => ({ ...e, message: text(e.message) })),
+      console: entries.map((e) => ({ ...e, message: text(e.message) })),
       network: [],
       breadcrumbs: this.breadcrumbs.toArray().map((b) => {
         const crumb: Breadcrumb = { ...b, message: text(b.message) };
@@ -83,5 +109,6 @@ export class Telemetry {
   clear(): void {
     this.logs.clear();
     this.breadcrumbs.clear();
+    this.previousCrash = null;
   }
 }

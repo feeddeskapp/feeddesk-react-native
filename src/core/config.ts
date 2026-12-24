@@ -1,4 +1,5 @@
 import type { Transport } from '../api/transport';
+import type { ErrorRuntime } from '../capture/error-hooks';
 import type { MediaPicker } from '../attachments/media-picker';
 import type { SocketFactory } from '../chat/realtime';
 import type { DeviceInfoSource } from '../context/device';
@@ -35,10 +36,13 @@ export interface FeedDeskConfig {
   mediaPicker?: MediaPicker;
   pickAttachment?: () => Promise<PickedFile | null>;
   captureConsole?: boolean;
+  captureErrors?: boolean;
+  captureRejections?: boolean;
   piiMasking?: boolean;
   inboxBanner?: boolean;
   customContext?: () => Record<string, unknown>;
   warmUpDelayMs?: number;
   transport?: Transport;
   socketFactory?: SocketFactory | null;
+  errorRuntime?: ErrorRuntime;
 }
