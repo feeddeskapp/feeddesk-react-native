@@ -167,6 +167,23 @@ describe('fatal errors', () => {
     expect(later.client.telemetry.previousCrash).toBeNull();
   });
 
+  it('sends the crash with one chat message after restart', async () => {
+    const storage = new MemoryStorage();
+    const before = setup({ storage });
+    before.runtime.handler(new Error('fatal one'), true);
+    await tick();
+    const after = setup({ storage });
+    await tick();
+    const consoleOf = async (body: string) => {
+      await after.client.chat.send(body, []);
+      const sent = after.transport.requests.filter((r) => r.url.endsWith('/sdk/v1/chat/messages') && r.method === 'POST');
+      return JSON.parse(sent[sent.length - 1]!.body as string).logs.console as Array<{ message: string }>;
+    };
+    expect((await consoleOf('it closed'))[0]!.message).toContain('[Previous session crash]\nError: fatal one');
+    expect(after.client.telemetry.previousCrash).toBeNull();
+    expect((await consoleOf('again')).some((entry) => entry.message.includes('fatal one'))).toBe(false);
+  });
+
   it('forwards at once without storage or in development', () => {
     const noStorage = setup();
     noStorage.runtime.handler(new Error('x'), true);

@@ -29,6 +29,10 @@ export function isAcceptedFile(file: PickedFile): boolean {
   return ACCEPTED_TYPES.includes(file.type) && (file.size === undefined || file.size <= MAX_ATTACHMENT_BYTES);
 }
 
+export function isAcceptedImage(file: PickedFile): boolean {
+  return file.type.startsWith('image/') && isAcceptedFile(file);
+}
+
 function fileNameOf(uri: string, fallback: string): string {
   const last = uri.split(/[\\/]/).pop();
   return last && last.includes('.') ? decodeURIComponent(last) : fallback;

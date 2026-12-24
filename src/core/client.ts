@@ -141,6 +141,8 @@ export class FeedDeskClient {
       key: config.publishableKey,
       socketFactory: config.socketFactory ?? null,
       context: () => this.context.build(this.maskPII),
+      logs: () => this.telemetry.snapshot(this.maskPII),
+      onSent: () => this.forgetCrash(),
       onRead: () => void this.inbox.forgetChat(),
     });
     this.engagement = new RestEngagementApi(this.api);

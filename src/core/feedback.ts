@@ -3,7 +3,7 @@ import { maskCards } from '../capture/mask';
 import type { Telemetry } from '../capture/telemetry';
 import type { ContextBuilder } from '../context/context';
 import type { FeedbackContext, FeedbackLogs, FeedbackType, PickedFile } from '../types';
-import type { AttachmentUploader } from './uploads';
+import type { AttachmentKind, AttachmentUploader } from './uploads';
 
 export interface FeedbackDraft {
   type: FeedbackType;
@@ -11,7 +11,8 @@ export interface FeedbackDraft {
   title?: string;
   rating?: number;
   email?: string;
-  screenshot?: PickedFile | null;
+  image?: PickedFile | null;
+  imageKind?: Extract<AttachmentKind, 'screenshot' | 'image'>;
 }
 
 export interface FeedbackRequest {
@@ -66,7 +67,7 @@ export class FeedbackService {
   async submit(draft: FeedbackDraft): Promise<FeedbackCreated> {
     const pii = this.maskPII();
     const attachmentIds: string[] = [];
-    if (draft.screenshot) attachmentIds.push((await this.uploader.upload(draft.screenshot, 'screenshot')).id);
+    if (draft.image) attachmentIds.push((await this.uploader.upload(draft.image, draft.imageKind ?? 'screenshot')).id);
     const context = await this.context.build(pii);
     const body = buildFeedbackRequest(draft, attachmentIds, context, this.telemetry.snapshot(pii), pii);
     const created = await this.api.request<FeedbackCreated>('POST', '/sdk/v1/feedback', body);

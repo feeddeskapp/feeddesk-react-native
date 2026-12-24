@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FeedDeskApiError } from '../../api/errors';
-import type { FeedbackType } from '../../types';
+import { isAcceptedImage } from '../../attachments/media-picker';
+import type { FeedbackType, PickedFile } from '../../types';
 import { Annotator } from '../Annotator';
 import { useUi } from '../context';
 import { Button, Field, Message, Row, Txt } from '../primitives';
 
 type Shot = { uri: string; width: number; height: number };
+
+type Attached = { kind: 'screenshot'; image: Shot } | { kind: 'image'; file: PickedFile };
 
 export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
   const { client, t, theme } = useUi();
@@ -15,7 +18,9 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState('');
   const [rating, setRating] = useState(0);
-  const [shot, setShot] = useState<Shot | null>(null);
+  const [attached, setAttached] = useState<Attached | null>(null);
+  const shot = attached?.kind === 'screenshot' ? attached.image : null;
+  const media = client.config.mediaPicker;
   const [annotating, setAnnotating] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [sending, setSending] = useState(false);
@@ -32,12 +37,25 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
     try {
       const result = await screenshot.capture();
       if (!result) throw new Error('capture');
-      setShot(result);
+      setAttached({ kind: 'screenshot', image: result });
       if (client.canAnnotate) setAnnotating(true);
     } catch {
       setError(t('screenshot.failed'));
     } finally {
       setCapturing(false);
+    }
+  };
+
+  const pickPhoto = async () => {
+    if (!media) return;
+    setError(null);
+    try {
+      const [file] = await media.pickImages(1);
+      if (!file) return;
+      if (!isAcceptedImage(file)) throw new Error('unsupported');
+      setAttached({ kind: 'image', file });
+    } catch {
+      setError(t('chat.attachmentFailed'));
     }
   };
 
@@ -49,7 +67,7 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
         viewShot={client.config.viewShot}
         onCancel={() => setAnnotating(false)}
         onDone={(image) => {
-          setShot(image);
+          setAttached({ kind: 'screenshot', image });
           setAnnotating(false);
         }}
       />
@@ -71,7 +89,8 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
         ...(title.trim() ? { title } : {}),
         ...(type === 'general' && rating ? { rating } : {}),
         ...(email.trim() ? { email } : {}),
-        screenshot: shot ? { uri: shot.uri, name: 'screenshot.jpg', type: 'image/jpeg' } : null,
+        ...(attached?.kind === 'image' ? { image: attached.file, imageKind: 'image' as const } : {}),
+        ...(shot ? { image: { uri: shot.uri, name: 'screenshot.jpg', type: 'image/jpeg' }, imageKind: 'screenshot' as const } : {}),
       });
       client.track('feeddesk.feedback.sent', { type });
       if (type === 'feature') void client.board.reload().catch(() => undefined);
@@ -130,19 +149,26 @@ export function FeedbackForm(props: { type: FeedbackType; onDone(): void }) {
           autoComplete="email"
         />
       ) : null}
-      {client.canScreenshot ? (
-        shot ? (
-          <Row style={[styles.shot, { borderColor: theme.border, borderRadius: theme.radius(12) }]}>
-            <Image source={{ uri: shot.uri }} style={[styles.thumb, { borderRadius: theme.radius(8) }]} accessibilityLabel={t('screenshot.add')} />
-            <View style={styles.flex}>
-              {client.canAnnotate ? <Button kind="ghost" label={t('screenshot.edit')} onPress={() => setAnnotating(true)} /> : null}
-              <Button kind="ghost" label={t('screenshot.remove')} onPress={() => setShot(null)} />
-            </View>
-          </Row>
-        ) : (
-          <Button kind="secondary" label={capturing ? t('screenshot.capturing') : t('screenshot.add')} loading={capturing} onPress={() => void capture()} />
-        )
-      ) : null}
+      {attached ? (
+        <Row style={[styles.shot, { borderColor: theme.border, borderRadius: theme.radius(12) }]}>
+          <Image
+            source={{ uri: attached.kind === 'image' ? attached.file.uri : attached.image.uri }}
+            style={[styles.thumb, { borderRadius: theme.radius(8) }]}
+            accessibilityLabel={attached.kind === 'image' ? attached.file.name : t('screenshot.add')}
+          />
+          <View style={styles.flex}>
+            {shot && client.canAnnotate ? <Button kind="ghost" label={t('screenshot.edit')} onPress={() => setAnnotating(true)} /> : null}
+            <Button kind="ghost" label={t('screenshot.remove')} onPress={() => setAttached(null)} />
+          </View>
+        </Row>
+      ) : (
+        <>
+          {client.canScreenshot ? (
+            <Button kind="secondary" label={capturing ? t('screenshot.capturing') : t('screenshot.add')} loading={capturing} onPress={() => void capture()} />
+          ) : null}
+          {media ? <Button kind="secondary" label={t('chat.attachPhoto')} onPress={() => void pickPhoto()} /> : null}
+        </>
+      )}
       {error ? <Txt color={theme.danger}>{error}</Txt> : null}
       <Button label={sending ? t('action.sending') : t('action.send')} loading={sending} onPress={() => void submit()} />
       <Txt variant="caption" muted center>

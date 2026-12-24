@@ -1,11 +1,12 @@
 import { query, type ApiClient } from '../api/client';
-import type { ChatHandoffResult, ChatMessage, ChatStatus, FeedbackContext, MessagePage, UploadedAttachment, PickedFile } from '../types';
+import type { ChatHandoffResult, ChatMessage, ChatStatus, FeedbackContext, FeedbackLogs, MessagePage, UploadedAttachment, PickedFile } from '../types';
 import { AttachmentUploader } from '../core/uploads';
 
 export interface SendMessageBody {
   body?: string;
   attachmentIds?: string[];
   context?: FeedbackContext;
+  logs?: FeedbackLogs;
 }
 
 export interface ChatApi {

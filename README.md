@@ -16,7 +16,7 @@ npx expo install @react-native-async-storage/async-storage react-native-view-sho
 | `react-native-view-shot` | screenshots | no screenshot button |
 | `react-native-svg` (+ view-shot) | draw / arrow / text / blur annotation | screenshot attached as is |
 | `expo-sensors` or `react-native-shake` | shake to open | open from code only |
-| `expo-image-picker` + `expo-document-picker`, or `react-native-image-picker` + `@react-native-documents/picker` | "Choose photo" / "Choose PDF file" in the chat attach (+) sheet | screenshot and `pickAttachment` only |
+| `expo-image-picker` + `expo-document-picker`, or `react-native-image-picker` + `@react-native-documents/picker` | "Choose photo" in the feedback form, "Choose photo" / "Choose PDF file" in the chat attach (+) sheet | screenshot and `pickAttachment` only |
 | `react-native-device-info` or `expo-device` + `expo-application` | device model, app version | `Platform` values + `appVersion` from config |
 
 Optional modules are passed in explicitly, so bundlers never need to resolve a package you did not install.
@@ -54,7 +54,7 @@ FeedDesk.init({
   captureConsole: true,           // opt-in console capture (last 50)
   captureErrors: true,            // uncaught JS errors with stack trace (default: true)
   captureRejections: true,        // unhandled promise rejections (default: false, see Errors)
-  mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker), // chat photo + PDF
+  mediaPicker: expoMediaPicker(ImagePicker, DocumentPicker), // photo (form, chat) + PDF (chat)
   pickAttachment: async () => ({ uri, name, type }), // optional extra source in the attach sheet
 });
 ```

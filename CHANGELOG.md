@@ -1,3 +1,8 @@
+## 0.5.0
+
+- Feedback forms show "Choose photo" when `mediaPicker` is set, also without `react-native-view-shot`.
+- Live chat messages carry the same masked logs as feedback (`logs` in `POST /sdk/v1/chat/messages`), so your team sees errors in the conversation and in feedback created from it. A crash of the previous session is sent with the first report or chat message.
+
 ## 0.4.0
 
 - Uncaught JavaScript errors are recorded with their stack trace and attached to the next report (`captureErrors`, on by default). The existing global error handler is still called.

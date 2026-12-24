@@ -1,6 +1,6 @@
 import type { AuthProvider } from '../api/client';
 import { Observable } from '../core/observable';
-import type { ChatAttachment, ChatMessage, ChatStatus, FeedbackContext, PickedFile } from '../types';
+import type { ChatAttachment, ChatMessage, ChatStatus, FeedbackContext, FeedbackLogs, PickedFile } from '../types';
 import { needsHandoff } from './ai';
 import type { ChatApi } from './chat-api';
 import { MessageStore, type ThreadMessage } from './message-store';
@@ -13,6 +13,8 @@ export interface ChatHost {
   key: string;
   socketFactory: SocketFactory | null;
   context(): Promise<FeedbackContext>;
+  logs?(): FeedbackLogs;
+  onSent?(): void;
   onRead(): void;
   onIncoming?(message: ChatMessage, visible: boolean): void;
   now?(): number;
@@ -187,11 +189,14 @@ export class ChatController extends Observable {
     this.changed();
     try {
       const context = await this.host.context().catch(() => undefined);
+      const logs = this.host.logs?.();
       const message = await this.host.api.send({
         ...(pending.body ? { body: pending.body } : {}),
         ...(pending.attachments.length ? { attachmentIds: pending.attachments.map((a) => a.id) } : {}),
         ...(context ? { context } : {}),
+        ...(logs ? { logs } : {}),
       });
+      this.host.onSent?.();
       store.confirm(pending.id, message);
     } catch (e) {
       store.fail(pending.id);
